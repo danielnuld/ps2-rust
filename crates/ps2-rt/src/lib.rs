@@ -1,0 +1,94 @@
+//! Runtime minimo para la EE.
+//!
+//! Enlazar este crate (basta `use ps2_rt as _;`) aporta:
+//! - un `#[panic_handler]` que pinta mensaje y ubicacion en pantalla,
+//!   funcione o no el video en ese momento;
+//! - un `#[global_allocator]` sobre el heap que el crt0 de ps2sdk ya dejo
+//!   montado, con lo que `alloc` (Box, Vec, String) funciona;
+//! - `init_screen`/`print`/`println!` sobre libdebug, para texto de ejemplo
+//!   hasta que exista `ps2-gs`.
+
+#![no_std]
+
+use core::alloc::{GlobalAlloc, Layout};
+use core::ffi::{c_char, c_void};
+use core::fmt::{self, Write};
+use core::panic::PanicInfo;
+
+// El target de la EE lleva max-atomic-width: 0 porque el R5900 no tiene
+// ll/sc. Si esto compila con atomicos disponibles, alguien toco ee.json.
+#[cfg(all(target_arch = "mips64", target_has_atomic = "ptr"))]
+compile_error!("el target de la EE no debe tener atomicos: revisa max-atomic-width en ee.json");
+
+pub mod debug {
+    use super::*;
+    use ps2sdk_sys::debug::{init_scr, scr_printf};
+
+    /// Inicializa (o reinicia) la pantalla de texto de libdebug.
+    pub fn init_screen() {
+        unsafe { init_scr() };
+    }
+
+    pub(crate) struct Screen;
+
+    impl fmt::Write for Screen {
+        fn write_str(&mut self, s: &str) -> fmt::Result {
+            // scr_printf necesita NUL final; se trocea en un buffer fijo.
+            // Un NUL interior truncaria el trozo: aceptable en un sink de debug.
+            for chunk in s.as_bytes().chunks(127) {
+                let mut buf = [0u8; 128];
+                buf[..chunk.len()].copy_from_slice(chunk);
+                unsafe { scr_printf(c"%s".as_ptr(), buf.as_ptr() as *const c_char) };
+            }
+            Ok(())
+        }
+    }
+
+    pub fn print(args: fmt::Arguments) {
+        let _ = Screen.write_fmt(args);
+    }
+}
+
+/// Como el `println!` de std, sobre la pantalla de libdebug.
+#[macro_export]
+macro_rules! println {
+    () => { $crate::debug::print(core::format_args!("\n")) };
+    ($($arg:tt)*) => {{
+        $crate::debug::print(core::format_args!($($arg)*));
+        $crate::debug::print(core::format_args!("\n"));
+    }};
+}
+
+#[panic_handler]
+fn panic(info: &PanicInfo) -> ! {
+    // Reiniciar la pantalla incondicionalmente: garantiza que el panic se ve
+    // aunque llegue antes de inicializar video (o con el GS en otro modo).
+    debug::init_screen();
+    let mut scr = debug::Screen;
+    let _ = write!(scr, "\n\n  PANIC: {}\n", info.message());
+    if let Some(loc) = info.location() {
+        let _ = write!(scr, "  en {}:{}:{}\n", loc.file(), loc.line(), loc.column());
+    }
+    // Branch incondicional: no le afecta la errata de bucles cortos.
+    loop {}
+}
+
+// Heap: el que crt0/newlib ya inicializaron. memalign respeta cualquier
+// alineacion en potencia de dos y su puntero es free()-able en newlib.
+use ps2sdk_sys::libc::{free, memalign};
+
+struct Ps2SdkAlloc;
+
+unsafe impl GlobalAlloc for Ps2SdkAlloc {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        // size_t es c_uint en N32; mismo ancho que usize (32), tipo distinto.
+        memalign(layout.align() as _, layout.size() as _) as *mut u8
+    }
+
+    unsafe fn dealloc(&self, ptr: *mut u8, _layout: Layout) {
+        free(ptr as *mut c_void)
+    }
+}
+
+#[global_allocator]
+static ALLOC: Ps2SdkAlloc = Ps2SdkAlloc;

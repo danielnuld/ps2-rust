@@ -1,0 +1,13 @@
+[package]
+name = "rt-demo"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+ps2-rt = { path = "../../crates/ps2-rt" }
+
+[package.metadata.ps2]
+libs = ["debug"]

@@ -1,0 +1,17 @@
+[package]
+name = "triangle"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+ps2-rt = { path = "../../crates/ps2-rt" }
+ps2-gs = { path = "../../crates/ps2-gs" }
+ps2-pad = { path = "../../crates/ps2-pad" }
+
+# "debug" solo por el panic handler de ps2-rt; "pad" es el cliente RPC de
+# libpad en la EE. El render no toca ninguna libreria C de dibujado.
+[package.metadata.ps2]
+libs = ["pad", "debug"]

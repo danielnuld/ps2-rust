@@ -1,0 +1,14 @@
+[package]
+name = "ps2sdk-sys"
+version = "0.1.0"
+edition = "2021"
+description = "Bindings crudos de ps2sdk para la EE, generados con bindgen dentro del contenedor ps2dev."
+
+[features]
+default = []
+kernel = []
+debug = []
+dma = []
+pad = []
+sif = []
+libc = []

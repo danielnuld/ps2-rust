@@ -1,0 +1,38 @@
+# ps2-rust
+
+Rust sobre la Emotion Engine de la PlayStation 2, construido demo-driven: un
+cubo texturizado a 60 Hz dibujado por GIF packets tipados, y los crates de
+infraestructura (`ps2-rt`, `ps2sdk-sys`, `ps2-gs`) que el demo exige.
+
+## Uso
+
+    cargo xtask build examples/hello --strip
+
+Compila la staticlib en el host (nightly + build-std, target `ee.json`) y
+enlaza el ELF con `ee-gcc` dentro del contenedor `ps2dev/ps2dev`. Salida en
+`target/ps2/hello.elf` (y `hello_stripped.elf`). Requisitos: Rust (el
+`rust-toolchain.toml` trae nightly solo) y Docker corriendo.
+
+Cada paquete de PS2 declara sus librerías de ps2sdk en su `Cargo.toml`:
+
+    [package.metadata.ps2]
+    libs = ["debug"]
+
+Los bindings de ps2sdk (`crates/ps2sdk-sys`) están generados y commiteados;
+sólo hace falta regenerarlos si cambia la imagen ps2dev:
+
+    cargo xtask bindgen
+
+La política de floats en el FFI (prohibidos mientras Rust vaya en soft-float)
+se verifica con `cargo test --package xtask`.
+
+El plan completo vive en OpenSpec:
+
+    openspec show rust-ee-demo-foundation
+
+- `openspec/changes/rust-ee-demo-foundation/proposal.md` — qué y por qué
+- `.../design.md` — las siete decisiones técnicas (N32, floats, errata, GS en crudo)
+- `.../tasks.md` — las fases 0–6, cada una con su criterio verificable
+
+Prototipo previo que valida el toolchain: `ps2-rust-hello` (hello world
+enlazado, +208 bytes de `.text` respecto al C equivalente).

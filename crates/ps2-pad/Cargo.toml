@@ -1,0 +1,8 @@
+[package]
+name = "ps2-pad"
+version = "0.1.0"
+edition = "2021"
+description = "Mando de PS2 desde Rust seguro: carga los IRX de rom0 y expone el estado como struct."
+
+[dependencies]
+ps2sdk-sys = { path = "../ps2sdk-sys", features = ["pad", "sif"] }

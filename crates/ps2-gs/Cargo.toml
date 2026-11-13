@@ -1,0 +1,8 @@
+[package]
+name = "ps2-gs"
+version = "0.1.0"
+edition = "2021"
+description = "El Graphics Synthesizer en crudo desde Rust: MMIO tipado, GIF packets y DMA canal 2. Sin gsKit ni libgraph."
+
+[dependencies]
+ps2sdk-sys = { path = "../ps2sdk-sys", features = ["kernel"] }

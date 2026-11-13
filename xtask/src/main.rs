@@ -1,0 +1,268 @@
+//! Build de un comando: `cargo xtask build <dir-del-paquete> [--strip]`.
+//!
+//! Dos mitades: la staticlib de Rust se compila en el host (nightly +
+//! build-std, target ee.json), y el ELF se enlaza con ee-gcc dentro del
+//! contenedor ps2dev/ps2dev — es el unico sitio donde viven ps2sdk y el
+//! linkfile de la EE.
+
+use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const IMAGE: &str = "ps2dev/ps2dev:latest";
+
+type Result<T> = std::result::Result<T, String>;
+
+fn main() {
+    let args: Vec<String> = env::args().skip(1).collect();
+    let result = match args.first().map(String::as_str) {
+        Some("build") => cmd_build(&args[1..]),
+        Some("strip") => cmd_strip(&args[1..]),
+        Some("bindgen") => cmd_bindgen(),
+        _ => {
+            eprintln!("uso: cargo xtask build <dir-del-paquete> [--strip]");
+            eprintln!("     cargo xtask strip <dir-del-paquete>");
+            eprintln!("     cargo xtask bindgen");
+            eprintln!();
+            eprintln!("ejemplo: cargo xtask build examples/hello");
+            std::process::exit(2);
+        }
+    };
+    if let Err(e) = result {
+        eprintln!("error: {e}");
+        std::process::exit(1);
+    }
+}
+
+fn repo_root() -> PathBuf {
+    // xtask/ cuelga de la raiz del workspace.
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("xtask sin directorio padre")
+        .to_path_buf()
+}
+
+struct Package {
+    /// Nombre del paquete segun Cargo.toml.
+    name: String,
+    /// Nombre de la staticlib (guiones -> guiones bajos).
+    lib: String,
+    /// Ruta del paquete relativa a la raiz, con barras de POSIX.
+    rel: String,
+    /// Librerias de ps2sdk contra las que enlazar ([package.metadata.ps2] libs).
+    libs: Vec<String>,
+}
+
+fn load_package(root: &Path, arg: &str) -> Result<Package> {
+    let rel = arg.trim_end_matches(['/', '\\']).replace('\\', "/");
+    let manifest = root.join(&rel).join("Cargo.toml");
+    let text = fs::read_to_string(&manifest)
+        .map_err(|e| format!("no puedo leer {}: {e}", manifest.display()))?;
+    let doc: toml::Value =
+        toml::from_str(&text).map_err(|e| format!("{} invalido: {e}", manifest.display()))?;
+
+    let name = doc
+        .get("package")
+        .and_then(|p| p.get("name"))
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| format!("{} no tiene [package].name", manifest.display()))?
+        .to_string();
+
+    let libs = doc
+        .get("package")
+        .and_then(|p| p.get("metadata"))
+        .and_then(|m| m.get("ps2"))
+        .and_then(|p| p.get("libs"))
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|v| v.as_str().map(String::from))
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let lib = name.replace('-', "_");
+    Ok(Package { name, lib, rel, libs })
+}
+
+fn cmd_build(args: &[String]) -> Result<()> {
+    let dir = args
+        .iter()
+        .find(|a| !a.starts_with("--"))
+        .ok_or("falta el directorio del paquete (p. ej. examples/hello)")?;
+    let do_strip = args.iter().any(|a| a == "--strip");
+
+    let root = repo_root();
+    let pkg = load_package(&root, dir)?;
+
+    // Mitad 1: la staticlib, en el host.
+    println!("[1/2] cargo build -p {} (target ee.json, build-std)", pkg.name);
+    let status = Command::new("cargo")
+        .current_dir(&root)
+        .args(["build", "--release", "--package", &pkg.name, "--target"])
+        .arg(root.join("ee.json"))
+        .args(["-Zbuild-std=core,alloc", "-Zjson-target-spec"])
+        .status()
+        .map_err(|e| format!("no puedo lanzar cargo: {e}"))?;
+    if !status.success() {
+        return Err("la compilacion de Rust fallo".into());
+    }
+
+    // Mitad 2: shim C + enlazado, en el contenedor.
+    check_docker()?;
+    fs::create_dir_all(root.join("target").join("ps2")).map_err(|e| e.to_string())?;
+
+    println!("[2/2] enlazando {}.elf con ee-gcc en {IMAGE}", pkg.name);
+    let obj = format!("/src/target/ps2/{}_main.o", pkg.name);
+    let extra_libs: String = pkg.libs.iter().map(|l| format!(" -l{l}")).collect();
+    let script = format!(
+        "set -e\n\
+         mips64r5900el-ps2-elf-gcc -D_EE -G0 -O2 -Wall \
+           -I\"$PS2SDK/ee/include\" -I\"$PS2SDK/common/include\" \
+           -c /src/{rel}/main.c -o {obj}\n\
+         mips64r5900el-ps2-elf-gcc -T\"$PS2SDK/ee/startup/linkfile\" -O2 \
+           -o /src/target/ps2/{name}.elf {obj} \
+           -L\"$PS2SDK/ee/lib\" -Wl,-zmax-page-size=128 \
+           -L/src/target/ee/release -l{lib}{extra_libs}\n",
+        rel = pkg.rel,
+        name = pkg.name,
+        lib = pkg.lib,
+    );
+    docker_sh(&root, &script)?;
+    println!("=> target/ps2/{}.elf", pkg.name);
+
+    if do_strip {
+        strip_elf(&root, &pkg.name)?;
+    }
+    Ok(())
+}
+
+fn cmd_strip(args: &[String]) -> Result<()> {
+    let dir = args
+        .iter()
+        .find(|a| !a.starts_with("--"))
+        .ok_or("falta el directorio del paquete (p. ej. examples/hello)")?;
+    let root = repo_root();
+    let pkg = load_package(&root, dir)?;
+    let elf = root
+        .join("target")
+        .join("ps2")
+        .join(format!("{}.elf", pkg.name));
+    if !elf.exists() {
+        return Err(format!(
+            "no existe {} — ejecuta antes `cargo xtask build {}`",
+            elf.display(),
+            pkg.rel
+        ));
+    }
+    check_docker()?;
+    strip_elf(&root, &pkg.name)
+}
+
+fn strip_elf(root: &Path, name: &str) -> Result<()> {
+    let script = format!(
+        "set -e\n\
+         mips64r5900el-ps2-elf-strip --strip-all \
+           -o /src/target/ps2/{name}_stripped.elf /src/target/ps2/{name}.elf\n\
+         mips64r5900el-ps2-elf-size /src/target/ps2/{name}_stripped.elf\n\
+         ls -l /src/target/ps2/{name}.elf /src/target/ps2/{name}_stripped.elf\n"
+    );
+    docker_sh(root, &script)?;
+    println!("=> target/ps2/{name}_stripped.elf");
+    Ok(())
+}
+
+/// Modulos de ps2sdk-sys: (nombre, args extra de bindgen). Cada nombre tiene
+/// su wrapper en crates/ps2sdk-sys/wrappers/<nombre>.h. El orden es fijo para
+/// que la regeneracion sea reproducible.
+const BG_MODULES: &[(&str, &[&str])] = &[
+    ("kernel", &["--allowlist-file", ".*/kernel\\.h"]),
+    ("debug", &["--allowlist-function", "(init_scr|scr_.*)"]),
+    ("dma", &["--allowlist-function", "dma_.*", "--allowlist-var", "DMA_.*"]),
+    ("pad", &["--allowlist-function", "pad.*", "--allowlist-var", "PAD_.*"]),
+    // Ojo: los nombres reales de sifrpc son sceSif*; los Sif* de loadfile.h
+    // son funciones, pero SifInitRpc & cia son macros sobre sceSif*.
+    ("sif", &["--allowlist-function", "(Sif|sceSif).*", "--allowlist-var", "SIF_.*"]),
+    ("libc", &["--allowlist-function", "(malloc|calloc|realloc|free|memalign)"]),
+];
+
+fn cmd_bindgen() -> Result<()> {
+    let root = repo_root();
+    check_docker()?;
+
+    // clang debe medir los tipos como la EE: mips64el con ABI N32 (punteros
+    // de 32, long de 32, long long de 64). Un target de 32 bits reventaria
+    // con el u128 de tamtypes.h (mode(TI)).
+    // Los headers builtin de clang (stddef.h & cia) no se resuelven desde el
+    // symlink de libclang en /usr/lib: se descubren y se pasan con -isystem.
+    let clang = "-target mips64el-linux-gnuabin32 -D_EE \
+                 -isystem \"$CLANG_INC\" \
+                 -I\"$PS2SDK/ee/include\" -I\"$PS2SDK/common/include\" \
+                 -I/usr/local/ps2dev/ee/mips64r5900el-ps2-elf/include";
+
+    let mut script = String::from(
+        "set -e\n\
+         apk add --no-cache rust-bindgen clang-libclang clang-headers >/dev/null 2>&1\n\
+         CLANG_INC=$(ls -d /usr/lib/llvm*/lib/clang/*/include | head -n1)\n\
+         cd /src/crates/ps2sdk-sys\n\
+         mkdir -p src/bindings\n\
+         bindgen --version > src/bindings/VERSION\n",
+    );
+    for (name, extra) in BG_MODULES {
+        let extras: String = extra.iter().map(|a| format!(" '{a}'")).collect();
+        script += &format!(
+            "echo \"  bindgen {name}\"\n\
+             bindgen wrappers/{name}.h --use-core --no-layout-tests{extras} \
+             -o src/bindings/{name}.rs -- {clang}\n",
+        );
+    }
+    docker_sh(&root, &script)?;
+
+    // El contenedor no trae rustfmt; se formatea en el host para que los
+    // diffs de regeneracion sean legibles.
+    let bindings = root.join("crates/ps2sdk-sys/src/bindings");
+    let mut fmt = Command::new("rustfmt");
+    fmt.arg("--edition").arg("2021");
+    for (name, _) in BG_MODULES {
+        fmt.arg(bindings.join(format!("{name}.rs")));
+    }
+    let status = fmt
+        .status()
+        .map_err(|e| format!("no puedo lanzar rustfmt: {e}"))?;
+    if !status.success() {
+        return Err("rustfmt fallo sobre los bindings generados".into());
+    }
+
+    println!("=> crates/ps2sdk-sys/src/bindings/ (bindgen del contenedor, ver VERSION)");
+    Ok(())
+}
+
+fn check_docker() -> Result<()> {
+    let ok = Command::new("docker")
+        .args(["info", "--format", "{{.ServerVersion}}"])
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false);
+    if ok {
+        Ok(())
+    } else {
+        Err("el daemon de Docker no responde — arranca Docker Desktop y reintenta".into())
+    }
+}
+
+fn docker_sh(root: &Path, script: &str) -> Result<()> {
+    // Barras de POSIX en el mount: Docker Desktop acepta C:/... sin conversion.
+    let mount = format!("{}:/src", root.display().to_string().replace('\\', "/"));
+    let status = Command::new("docker")
+        // Inofensivo aqui (no hay shell MSYS entre medias), pero deja el
+        // comando a prueba de copy-paste hacia Git Bash.
+        .env("MSYS_NO_PATHCONV", "1")
+        .args(["run", "--rm", "-v", &mount, "-w", "/src", IMAGE, "sh", "-c", script])
+        .status()
+        .map_err(|e| format!("no puedo lanzar docker: {e}"))?;
+    if !status.success() {
+        return Err("el paso en el contenedor fallo".into());
+    }
+    Ok(())
+}

@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = [
+    "xtask",
+    "crates/ps2-gs",
+    "crates/ps2-pad",
+    "crates/ps2-rt",
+    "crates/ps2sdk-sys",
+    "demo/cube",
+    "examples/hello",
+    "examples/rt-demo",
+    "examples/triangle",
+]
+# `cargo build` a secas sólo construye el xtask (host). Los paquetes de PS2
+# se construyen vía `cargo xtask build <dir>`, que pasa --target y build-std.
+default-members = ["xtask"]
+
+[profile.release]
+opt-level = "s"
+lto = true

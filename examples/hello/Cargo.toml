@@ -1,0 +1,14 @@
+[package]
+name = "hello"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+ps2-rt = { path = "../../crates/ps2-rt" }
+
+# Librerías de ps2sdk contra las que enlaza el xtask (además de la staticlib).
+[package.metadata.ps2]
+libs = ["debug"]
