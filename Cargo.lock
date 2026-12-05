@@ -105,6 +105,13 @@ name = "ps2-vu0"
 version = "0.1.0"
 
 [[package]]
+name = "ps2-vu1"
+version = "0.1.0"
+dependencies = [
+ "ps2-vu0",
+]
+
+[[package]]
 name = "ps2sdk-sys"
 version = "0.1.0"
 
@@ -246,6 +253,15 @@ version = "0.1.0"
 dependencies = [
  "ps2-rt",
  "ps2-vu0",
+]
+
+[[package]]
+name = "vu1-demo"
+version = "0.1.0"
+dependencies = [
+ "ps2-rt",
+ "ps2-vu0",
+ "ps2-vu1",
 ]
 
 [[package]]

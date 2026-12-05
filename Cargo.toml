@@ -7,6 +7,7 @@ members = [
     "crates/ps2-mmi",
     "crates/ps2-pad",
     "crates/ps2-vu0",
+    "crates/ps2-vu1",
     "crates/ps2-rt",
     "crates/ps2sdk-sys",
     "demo/cube",
@@ -17,6 +18,7 @@ members = [
     "examples/vu0-bench",
     "examples/suite",
     "examples/triangle",
+    "examples/vu1-demo",
 ]
 # `cargo build` a secas sólo construye el xtask (host). Los paquetes de PS2
 # se construyen vía `cargo xtask build <dir>`, que pasa --target y build-std.
