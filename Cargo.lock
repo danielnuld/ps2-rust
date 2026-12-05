@@ -135,6 +135,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "suite"
+version = "0.1.0"
+dependencies = [
+ "cube",
+ "ps2-gs",
+ "ps2-pad",
+ "ps2-rt",
+ "triangle",
+]
+
+[[package]]
 name = "syn"
 version = "2.0.118"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -6,15 +6,20 @@
 
 use ps2_gs::regs::{self, Reg, PRIM_GOURAUD, PRIM_SPRITE, PRIM_TRIANGLE};
 use ps2_gs::{GifPacket, Gs, HEIGHT, WIDTH};
-use ps2_pad::Pad;
+use ps2_pad::{Pad, State};
 use ps2_rt as _; // panic handler + allocator
 
 const COLORS: [(u8, u8, u8); 3] = [(0xFF, 0x00, 0x00), (0x00, 0xFF, 0x00), (0x00, 0x00, 0xFF)];
 
+#[cfg(feature = "main")]
 #[no_mangle]
 pub extern "C" fn rust_main() {
-    let mut gs = Gs::init();
-    let mut pad = Pad::init();
+    run(&mut Gs::init(), &mut Pad::init(), |_| true);
+}
+
+/// Bucle del triangulo; sale cuando `seguir` devuelve false (se consulta
+/// una vez por frame con el estado del mando).
+pub fn run(gs: &mut Gs, pad: &mut Pad, mut seguir: impl FnMut(&State) -> bool) {
     let mut pkt = GifPacket::<32>::new();
 
     let mut t: i32 = 0;
@@ -24,6 +29,9 @@ pub extern "C" fn rust_main() {
 
     loop {
         let st = pad.poll();
+        if !seguir(&st) {
+            return;
+        }
 
         if st.buttons != 0 || st.lx != 0 || st.ly != 0 {
             // Con mando: el stick mueve (sensibilidad /16), CROSS cicla.

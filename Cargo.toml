@@ -9,6 +9,7 @@ members = [
     "demo/cube",
     "examples/hello",
     "examples/rt-demo",
+    "examples/suite",
     "examples/triangle",
 ]
 # `cargo build` a secas sólo construye el xtask (host). Los paquetes de PS2

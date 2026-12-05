@@ -97,10 +97,12 @@ fn cmd_build(args: &[String]) -> Result<()> {
     let pkg = load_package(&root, dir)?;
 
     // Mitad 1: la staticlib, en el host.
-    println!("[1/2] cargo build -p {} (target ee.json, build-std)", pkg.name);
+    println!("[1/2] cargo rustc -p {} (target ee.json, build-std)", pkg.name);
     let status = Command::new("cargo")
         .current_dir(&root)
-        .args(["build", "--release", "--package", &pkg.name, "--target"])
+        // `rustc --crate-type staticlib`: los paquetes que otros reusan (triangle,
+        // cube) son rlib en su Cargo.toml; un crate-type mixto apagaria el LTO.
+        .args(["rustc", "--release", "--package", &pkg.name, "--crate-type", "staticlib", "--target"])
         .arg(root.join("ee.json"))
         .args(["-Zbuild-std=core,alloc", "-Zjson-target-spec"])
         .status()
@@ -109,27 +111,26 @@ fn cmd_build(args: &[String]) -> Result<()> {
         return Err("la compilacion de Rust fallo".into());
     }
 
-    // Mitad 2: shim C + enlazado, en el contenedor.
-    check_docker()?;
+    // Mitad 2: shim C + enlazado, con el toolchain de ps2dev (WSL o Docker).
     fs::create_dir_all(root.join("target").join("ps2")).map_err(|e| e.to_string())?;
 
-    println!("[2/2] enlazando {}.elf con ee-gcc en {IMAGE}", pkg.name);
-    let obj = format!("/src/target/ps2/{}_main.o", pkg.name);
+    println!("[2/2] enlazando {}.elf con ee-gcc", pkg.name);
+    let obj = format!("$SRC/target/ps2/{}_main.o", pkg.name);
     let extra_libs: String = pkg.libs.iter().map(|l| format!(" -l{l}")).collect();
     let script = format!(
         "set -e\n\
          mips64r5900el-ps2-elf-gcc -D_EE -G0 -O2 -Wall \
            -I\"$PS2SDK/ee/include\" -I\"$PS2SDK/common/include\" \
-           -c /src/{rel}/main.c -o {obj}\n\
+           -c $SRC/{rel}/main.c -o {obj}\n\
          mips64r5900el-ps2-elf-gcc -T\"$PS2SDK/ee/startup/linkfile\" -O2 \
-           -o /src/target/ps2/{name}.elf {obj} \
+           -o $SRC/target/ps2/{name}.elf {obj} \
            -L\"$PS2SDK/ee/lib\" -Wl,-zmax-page-size=128 \
-           -L/src/target/ee/release -l{lib}{extra_libs}\n",
+           -L$SRC/target/ee/release -l{lib}{extra_libs}\n",
         rel = pkg.rel,
         name = pkg.name,
         lib = pkg.lib,
     );
-    docker_sh(&root, &script)?;
+    toolchain_sh(&root, &script)?;
     println!("=> target/ps2/{}.elf", pkg.name);
 
     if do_strip {
@@ -156,7 +157,6 @@ fn cmd_strip(args: &[String]) -> Result<()> {
             pkg.rel
         ));
     }
-    check_docker()?;
     strip_elf(&root, &pkg.name)
 }
 
@@ -164,11 +164,11 @@ fn strip_elf(root: &Path, name: &str) -> Result<()> {
     let script = format!(
         "set -e\n\
          mips64r5900el-ps2-elf-strip --strip-all \
-           -o /src/target/ps2/{name}_stripped.elf /src/target/ps2/{name}.elf\n\
-         mips64r5900el-ps2-elf-size /src/target/ps2/{name}_stripped.elf\n\
-         ls -l /src/target/ps2/{name}.elf /src/target/ps2/{name}_stripped.elf\n"
+           -o $SRC/target/ps2/{name}_stripped.elf $SRC/target/ps2/{name}.elf\n\
+         mips64r5900el-ps2-elf-size $SRC/target/ps2/{name}_stripped.elf\n\
+         ls -l $SRC/target/ps2/{name}.elf $SRC/target/ps2/{name}_stripped.elf\n"
     );
-    docker_sh(root, &script)?;
+    toolchain_sh(root, &script)?;
     println!("=> target/ps2/{name}_stripped.elf");
     Ok(())
 }
@@ -205,7 +205,7 @@ fn cmd_bindgen() -> Result<()> {
         "set -e\n\
          apk add --no-cache rust-bindgen clang-libclang clang-headers >/dev/null 2>&1\n\
          CLANG_INC=$(ls -d /usr/lib/llvm*/lib/clang/*/include | head -n1)\n\
-         cd /src/crates/ps2sdk-sys\n\
+         cd $SRC/crates/ps2sdk-sys\n\
          mkdir -p src/bindings\n\
          bindgen --version > src/bindings/VERSION\n",
     );
@@ -254,15 +254,66 @@ fn check_docker() -> Result<()> {
 fn docker_sh(root: &Path, script: &str) -> Result<()> {
     // Barras de POSIX en el mount: Docker Desktop acepta C:/... sin conversion.
     let mount = format!("{}:/src", root.display().to_string().replace('\\', "/"));
+    let script = format!("SRC=/src\n{script}");
     let status = Command::new("docker")
         // Inofensivo aqui (no hay shell MSYS entre medias), pero deja el
         // comando a prueba de copy-paste hacia Git Bash.
         .env("MSYS_NO_PATHCONV", "1")
-        .args(["run", "--rm", "-v", &mount, "-w", "/src", IMAGE, "sh", "-c", script])
+        .args(["run", "--rm", "-v", &mount, "-w", "/src", IMAGE, "sh", "-c", &script])
         .status()
         .map_err(|e| format!("no puedo lanzar docker: {e}"))?;
     if !status.success() {
         return Err("el paso en el contenedor fallo".into());
     }
     Ok(())
+}
+
+/// ps2dev de WSL (Windows). Docker Desktop no monta unidades que no sean C:,
+/// asi que en Windows se prefiere WSL si tiene el toolchain instalado.
+const WSL_PS2DEV: &str = "/usr/local/ps2dev";
+
+fn use_wsl() -> bool {
+    match env::var("PS2_RUNNER").as_deref() {
+        Ok("docker") => false,
+        Ok("wsl") => true,
+        _ => {
+            cfg!(windows)
+                && Command::new("wsl")
+                    .args(["-e", "test", "-d", WSL_PS2DEV])
+                    .status()
+                    .map(|s| s.success())
+                    .unwrap_or(false)
+        }
+    }
+}
+
+/// Corre un script de sh con `$SRC` = raiz del repo y ee-gcc en el PATH.
+/// `PS2_RUNNER=docker|wsl` fuerza uno; si no, WSL cuando existe.
+fn toolchain_sh(root: &Path, script: &str) -> Result<()> {
+    if !use_wsl() {
+        check_docker()?;
+        return docker_sh(root, script);
+    }
+    let src = wsl_path(root)?;
+    let full = format!(
+        "set -e\nexport PS2DEV={WSL_PS2DEV} PS2SDK={WSL_PS2DEV}/ps2sdk \
+         PATH={WSL_PS2DEV}/ee/bin:$PATH SRC='{src}'\n{script}"
+    );
+    let status = Command::new("wsl")
+        .args(["-e", "bash", "-c", &full])
+        .status()
+        .map_err(|e| format!("no puedo lanzar wsl: {e}"))?;
+    if !status.success() {
+        return Err("el paso en WSL fallo".into());
+    }
+    Ok(())
+}
+
+/// D:\a\b -> /mnt/d/a/b
+fn wsl_path(p: &Path) -> Result<String> {
+    let s = p.display().to_string().replace('\\', "/");
+    let (drive, rest) = s
+        .split_once(":/")
+        .ok_or_else(|| format!("ruta no convertible a WSL: {s}"))?;
+    Ok(format!("/mnt/{}/{rest}", drive.to_ascii_lowercase()))
 }

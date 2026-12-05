@@ -13,6 +13,13 @@ enlaza el ELF con `ee-gcc` dentro del contenedor `ps2dev/ps2dev`. Salida en
 `target/ps2/hello.elf` (y `hello_stripped.elf`). Requisitos: Rust (el
 `rust-toolchain.toml` trae nightly solo) y Docker corriendo.
 
+En Windows enlaza con el ps2dev de WSL (`/usr/local/ps2dev`) si existe, porque
+Docker Desktop no monta `D:`; `PS2_RUNNER=docker` (o `wsl`) fuerza uno.
+
+Para probar todo en consola de una vez: `cargo xtask build examples/suite --strip`
+→ `target/ps2/suite_stripped.elf` (texto + heap, triángulo con pad, cubo, panic;
+START avanza, o 20 s por etapa sin mando).
+
 Cada paquete de PS2 declara sus librerías de ps2sdk en su `Cargo.toml`:
 
     [package.metadata.ps2]

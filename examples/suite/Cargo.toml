@@ -1,0 +1,17 @@
+[package]
+name = "suite"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+ps2-rt = { path = "../../crates/ps2-rt" }
+ps2-gs = { path = "../../crates/ps2-gs" }
+ps2-pad = { path = "../../crates/ps2-pad" }
+triangle = { path = "../triangle", default-features = false }
+cube = { path = "../../demo/cube", default-features = false }
+
+[package.metadata.ps2]
+libs = ["pad", "debug"]

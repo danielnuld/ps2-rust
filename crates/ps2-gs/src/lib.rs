@@ -23,6 +23,12 @@ use gif::Qword;
 use ps2sdk_sys::kernel::{GsPutIMR, SetGsCrt};
 use regs::Reg;
 
+/// Espera el siguiente vsync (polling de CSR). Sirve tambien en modo texto
+/// de libdebug, que ya programo el CRT: reloj de 60 Hz sin `Gs`.
+pub fn wait_vsync() {
+    hw::wait_vsync();
+}
+
 pub const WIDTH: u32 = 640;
 pub const HEIGHT: u32 = 448;
 

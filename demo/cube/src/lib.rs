@@ -18,8 +18,8 @@ use ps2_gs::regs::{
     self, Reg, PRIM_GOURAUD, PRIM_SPRITE, PRIM_TEXTURED, PRIM_TRISTRIP, PRIM_UV,
 };
 use ps2_gs::{GifPacket, Gs, HEIGHT, WIDTH};
-use ps2_pad::Pad;
-// ps2-rt: panic handler + allocator + texto de arranque.
+use ps2_pad::{Pad, State};
+use ps2_rt as _; // panic handler + allocator + texto de arranque
 
 extern crate alloc;
 use alloc::vec::Vec;
@@ -93,6 +93,7 @@ fn project(v: Vec3) -> (i32, i32) {
     (x, y)
 }
 
+#[cfg(feature = "main")]
 #[no_mangle]
 pub extern "C" fn rust_main() {
     // Checkpoints de arranque: si algo se atasca antes del primer frame,
@@ -103,8 +104,14 @@ pub extern "C" fn rust_main() {
     let mut pad = Pad::init();
     ps2_rt::println!("  [2/3] GS + textura...");
     let mut gs = Gs::init();
-    gs.upload_texture(TEX_DBP, TEX_SIZE, TEX_SIZE, &checker());
     ps2_rt::println!("  [3/3] entrando al bucle (este texto debe desaparecer)");
+    run(&mut gs, &mut pad, |_| true);
+}
+
+/// Bucle del cubo (sube su textura al entrar); sale cuando `seguir`
+/// devuelve false (se consulta una vez por frame con el estado del mando).
+pub fn run(gs: &mut Gs, pad: &mut Pad, mut seguir: impl FnMut(&State) -> bool) {
+    gs.upload_texture(TEX_DBP, TEX_SIZE, TEX_SIZE, &checker());
 
     let mut pkt = GifPacket::<96>::new();
     let (mut ay, mut ax) = (0i32, 0i32); // angulos, 1024 = vuelta
@@ -113,6 +120,9 @@ pub extern "C" fn rust_main() {
 
     loop {
         let st = pad.poll();
+        if !seguir(&st) {
+            return;
+        }
         if st.lx != 0 || st.ly != 0 {
             vy = st.lx as i32 / 12;
             vx = st.ly as i32 / 12;

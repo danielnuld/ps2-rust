@@ -4,7 +4,8 @@ version = "0.1.0"
 edition = "2021"
 
 [lib]
-crate-type = ["staticlib"]
+# rlib: la suite (examples/suite) reusa `run`; el xtask pide staticlib al enlazar.
+crate-type = ["rlib"]
 
 [dependencies]
 ps2-rt = { path = "../../crates/ps2-rt" }
@@ -13,5 +14,9 @@ ps2-pad = { path = "../../crates/ps2-pad" }
 
 # "debug" solo por el panic handler de ps2-rt; "pad" es el cliente RPC de
 # libpad en la EE. El render no toca ninguna libreria C de dibujado.
+[features]
+default = ["main"]
+main = []
+
 [package.metadata.ps2]
 libs = ["pad", "debug"]
