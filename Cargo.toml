@@ -6,6 +6,7 @@ members = [
     "crates/ps2-gs",
     "crates/ps2-mmi",
     "crates/ps2-pad",
+    "crates/ps2-vu0",
     "crates/ps2-rt",
     "crates/ps2sdk-sys",
     "demo/cube",
@@ -13,6 +14,7 @@ members = [
     "examples/hello",
     "examples/mmi-bench",
     "examples/rt-demo",
+    "examples/vu0-bench",
     "examples/suite",
     "examples/triangle",
 ]
