@@ -7,22 +7,13 @@
 
 extern crate alloc;
 
-use alloc::{format, vec, vec::Vec};
+use alloc::{vec, vec::Vec};
 use core::hint::black_box;
 use ps2_rt::{cycles, println};
 use ps2_vu0::{transform, transform_scalar, Mat4, Vec4};
 
 extern "C" {
     fn c_transform(m: *const f32, src: *const f32, dst: *mut f32, n: u32);
-    fn c_log(s: *const u8);
-}
-
-macro_rules! out {
-    ($($a:tt)*) => {{
-        let s = format!($($a)*);
-        println!("{}", s);
-        unsafe { c_log(format!("{}\n\0", s).as_ptr()) };
-    }};
 }
 
 const N: usize = 1024;
@@ -46,10 +37,18 @@ fn cerca(a: &[Vec4], b: &[Vec4]) -> bool {
     })
 }
 
+#[cfg(feature = "main")]
 #[no_mangle]
 pub extern "C" fn rust_main() {
     ps2_rt::debug::init_screen();
-    out!("\n\n  ps2-rust: VU0 macro (7.3), matriz 4x4 x {} vectores\n", N);
+    run();
+    #[allow(clippy::empty_loop)]
+    loop {}
+}
+
+/// Corre la prueba, la imprime y devuelve si paso.
+pub fn run() -> bool {
+    println!("\n\n  ps2-rust: VU0 macro (7.3), matriz 4x4 x {} vectores\n", N);
 
     // Rotacion + escala + traslacion cualquiera, por columnas.
     let m = Mat4([
@@ -82,12 +81,11 @@ pub extern "C" fn rust_main() {
     });
 
     let ok = cerca(&d_c, &d_s) && cerca(&d_c, &d_v);
-    out!("  C con FPU (ee-gcc)   {:>7} ciclos ({} por vector)", c, c / N as u32);
-    out!("  Rust f32 (soft)      {:>7} ciclos ({} por vector)", s, s / N as u32);
-    out!("  Rust ps2-vu0         {:>7} ciclos ({} por vector)", v, v / N as u32);
-    out!("  muestra [7]: C {:?}", d_c[7].0);
-    out!("               VU0 {:?}", d_v[7].0);
-    out!("\n  RESULTADO: {}", if ok { "TODO OK (coinciden con tolerancia)" } else { "FALLA: resultados distintos" });
-    #[allow(clippy::empty_loop)]
-    loop {}
+    println!("  C con FPU (ee-gcc)   {:>7} ciclos ({} por vector)", c, c / N as u32);
+    println!("  Rust f32 (a*b+c)     {:>7} ciclos ({} por vector)", s, s / N as u32);
+    println!("  Rust ps2-vu0         {:>7} ciclos ({} por vector)", v, v / N as u32);
+    println!("  muestra [7]: C {:?}", d_c[7].0);
+    println!("               VU0 {:?}", d_v[7].0);
+    println!("\n  RESULTADO: {}", if ok { "TODO OK (coinciden con tolerancia)" } else { "FALLA: resultados distintos" });
+    ok
 }

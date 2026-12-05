@@ -4,12 +4,19 @@ version = "0.1.0"
 edition = "2021"
 
 [lib]
-crate-type = ["staticlib"]
+# rlib: examples/bancos reusa `run`; el xtask pide staticlib al enlazar.
+crate-type = ["rlib"]
 
 [dependencies]
 ps2-rt = { path = "../../crates/ps2-rt" }
 
+[features]
+default = ["main"]
+main = []
+
 [package.metadata.ps2]
+# Fuentes C ademas del shim: los helpers se reusan en examples/bancos.
+c = ["main.c", "helpers.c"]
 libs = ["debug", "patches"]
 # Se construye antes y se embebe con include_bytes!.
 irx = ["iop/echo"]

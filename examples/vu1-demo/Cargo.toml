@@ -4,12 +4,17 @@ version = "0.1.0"
 edition = "2021"
 
 [lib]
-crate-type = ["staticlib"]
+# rlib: examples/bancos reusa `run`; el xtask pide staticlib al enlazar.
+crate-type = ["rlib"]
 
 [dependencies]
 ps2-rt = { path = "../../crates/ps2-rt" }
 ps2-vu0 = { path = "../../crates/ps2-vu0" }
 ps2-vu1 = { path = "../../crates/ps2-vu1" }
+
+[features]
+default = ["main"]
+main = []
 
 [package.metadata.ps2]
 libs = ["debug"]

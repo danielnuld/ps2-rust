@@ -7,23 +7,11 @@
 
 extern crate alloc;
 
-use alloc::{format, vec, vec::Vec};
+use alloc::{vec, vec::Vec};
 use ps2_rt::{cycles, println};
 use ps2_vu0::enc::{self as m, Bc, X, XYZW};
 use ps2_vu0::{transform, Mat4, Vec4};
 use ps2_vu1::asm::*;
-
-extern "C" {
-    fn c_log(s: *const u8);
-}
-
-macro_rules! out {
-    ($($a:tt)*) => {{
-        let s = format!($($a)*);
-        println!("{}", s);
-        unsafe { c_log(format!("{}\n\0", s).as_ptr()) };
-    }};
-}
 
 /// Memoria de datos del VU1, en qwords: matriz 0..3, contador en 4.x,
 /// entrada desde 5, salida a continuacion.
@@ -61,11 +49,19 @@ fn words(v: &[Vec4]) -> Vec<u32> {
     v.iter().flat_map(|q| q.0.map(f32::to_bits)).collect()
 }
 
+#[cfg(feature = "main")]
 #[no_mangle]
 pub extern "C" fn rust_main() {
     ps2_rt::debug::init_screen();
-    out!("\n\n  ps2-rust: VU1 (7.4), microcodigo ensamblado por rustc\n");
-    out!("  programa: {} instrucciones, palabra 0 = {:#018x}", PROG.len(), PROG[0]);
+    run();
+    #[allow(clippy::empty_loop)]
+    loop {}
+}
+
+/// Corre la prueba, la imprime y devuelve si paso.
+pub fn run() -> bool {
+    println!("\n\n  ps2-rust: VU1 (7.4), microcodigo ensamblado por rustc\n");
+    println!("  programa: {} instrucciones, palabra 0 = {:#018x}", PROG.len(), PROG[0]);
 
     let mat = Mat4([
         Vec4([0.8, 0.6, 0.0, 0.0]),
@@ -103,11 +99,10 @@ pub extern "C" fn rust_main() {
 
     // VU0 y VU1 son el mismo FMAC: deben coincidir bit a bit.
     let distintos = vu0.iter().zip(&vu1).filter(|(a, b)| a != b).count();
-    out!("  VU1: {} vectores en {} ciclos de EE ({} por vector)", N, dt, dt / N as u32);
-    out!("  muestra [7]: VU0 {:?}", vu0[7].0);
-    out!("               VU1 {:?}", vu1[7].0);
-    out!("  distintos de VU0: {}", distintos);
-    out!("\n  RESULTADO: {}", if distintos == 0 { "TODO OK" } else { "FALLA" });
-    #[allow(clippy::empty_loop)]
-    loop {}
+    println!("  VU1: {} vectores en {} ciclos de EE ({} por vector)", N, dt, dt / N as u32);
+    println!("  muestra [7]: VU0 {:?}", vu0[7].0);
+    println!("               VU1 {:?}", vu1[7].0);
+    println!("  distintos de VU0: {}", distintos);
+    println!("\n  RESULTADO: {}", if distintos == 0 { "TODO OK" } else { "FALLA" });
+    distintos == 0
 }

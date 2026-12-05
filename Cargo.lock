@@ -3,6 +3,19 @@
 version = 4
 
 [[package]]
+name = "bancos"
+version = "0.1.0"
+dependencies = [
+ "float-abi",
+ "iop-echo",
+ "mmi-bench",
+ "ps2-gs",
+ "ps2-rt",
+ "vu0-bench",
+ "vu1-demo",
+]
+
+[[package]]
 name = "cube"
 version = "0.1.0"
 dependencies = [
@@ -108,6 +121,7 @@ dependencies = [
 name = "ps2-rt"
 version = "0.1.0"
 dependencies = [
+ "ps2-fpu",
  "ps2sdk-sys",
 ]
 

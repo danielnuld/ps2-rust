@@ -6,22 +6,13 @@
 
 extern crate alloc;
 
-use alloc::{format, vec, vec::Vec};
+use alloc::{vec, vec::Vec};
 use core::hint::black_box;
 use ps2_mmi::{avg_round, avg_round_scalar, Q};
 use ps2_rt::{cycles, println};
 
 extern "C" {
     fn c_avg_round(d: *mut u8, a: *const u8, b: *const u8, n: u32);
-    fn c_log(s: *const u8);
-}
-
-macro_rules! out {
-    ($($a:tt)*) => {{
-        let s = format!($($a)*);
-        println!("{}", s);
-        unsafe { c_log(format!("{}\n\0", s).as_ptr()) };
-    }};
 }
 
 const BLOQUE: usize = 16; // 16 filas de 16 bytes
@@ -48,10 +39,18 @@ fn medir(mut f: impl FnMut()) -> u32 {
     cycles().wrapping_sub(t0) / REPS
 }
 
+#[cfg(feature = "main")]
 #[no_mangle]
 pub extern "C" fn rust_main() {
     ps2_rt::debug::init_screen();
-    out!("\n\n  ps2-rust: MMI (7.2), media con redondeo 16x16\n");
+    run();
+    #[allow(clippy::empty_loop)]
+    loop {}
+}
+
+/// Corre la prueba, la imprime y devuelve si paso.
+pub fn run() -> bool {
+    println!("\n\n  ps2-rust: MMI (7.2), media con redondeo 16x16\n");
 
     let (a, b) = (datos(1), datos(2));
     let mut d_c = vec![Q::default(); BLOQUE];
@@ -72,10 +71,9 @@ pub extern "C" fn rust_main() {
     });
 
     let ok = d_c == d_s && d_s == d_m;
-    out!("  C escalar (ee-gcc)   {:>5} ciclos/bloque", c);
-    out!("  Rust escalar         {:>5} ciclos/bloque", s);
-    out!("  Rust ps2-mmi         {:>5} ciclos/bloque", m);
-    out!("\n  RESULTADO: {}", if ok { "TODO OK (los tres coinciden)" } else { "FALLA: resultados distintos" });
-    #[allow(clippy::empty_loop)]
-    loop {}
+    println!("  C escalar (ee-gcc)   {:>5} ciclos/bloque", c);
+    println!("  Rust escalar         {:>5} ciclos/bloque", s);
+    println!("  Rust ps2-mmi         {:>5} ciclos/bloque", m);
+    println!("\n  RESULTADO: {}", if ok { "TODO OK (los tres coinciden)" } else { "FALLA: resultados distintos" });
+    ok
 }

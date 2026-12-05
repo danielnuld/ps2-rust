@@ -20,6 +20,12 @@ Para probar todo en consola de una vez: `cargo xtask build examples/suite --stri
 → `target/ps2/suite_stripped.elf` (texto + heap, triángulo con pad, cubo, panic;
 START avanza, o 20 s por etapa sin mando).
 
+Más allá del demo (tareas 6.3 y 7.x): `ps2-fpu` (FPU en línea; además `ps2-rt` manda
+todo el `f32` de Rust a la FPU), `ps2-mmi` (SIMD de 128 bits), `ps2-vu0` (VU0 en modo
+macro), `ps2-vu1` (ensamblador de microcódigo en `const fn`) y módulos IRX del IOP en
+Rust (`iop/echo`, target `iop.json`). Sus pruebas, en un ELF: `cargo xtask build
+examples/bancos --strip`.
+
 Cada paquete de PS2 declara sus librerías de ps2sdk en su `Cargo.toml`:
 
     [package.metadata.ps2]

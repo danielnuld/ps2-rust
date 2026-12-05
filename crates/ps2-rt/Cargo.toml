@@ -6,3 +6,9 @@ description = "Runtime minimo para la Emotion Engine: panic en pantalla y Global
 
 [dependencies]
 ps2sdk-sys = { path = "../ps2sdk-sys", features = ["debug", "libc"] }
+ps2-fpu = { path = "../ps2-fpu" }
+
+[features]
+# f32 con semantica IEEE (rutinas de software de compiler_builtins) en vez
+# de la FPU del R5900. Ver hw_float en src/lib.rs.
+ieee-f32 = []

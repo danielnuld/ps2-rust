@@ -1,0 +1,27 @@
+[package]
+name = "bancos"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+ps2-rt = { path = "../../crates/ps2-rt" }
+ps2-gs = { path = "../../crates/ps2-gs" }
+float-abi = { path = "../float-abi", default-features = false }
+mmi-bench = { path = "../mmi-bench", default-features = false }
+vu0-bench = { path = "../vu0-bench", default-features = false }
+vu1-demo = { path = "../vu1-demo", default-features = false }
+iop-echo = { path = "../iop-echo", default-features = false }
+
+[package.metadata.ps2]
+libs = ["debug", "patches"]
+irx = ["iop/echo"]
+c = [
+    "main.c",
+    "../float-abi/helpers.c",
+    "../mmi-bench/helpers.c",
+    "../vu0-bench/helpers.c",
+    "../iop-echo/helpers.c",
+]

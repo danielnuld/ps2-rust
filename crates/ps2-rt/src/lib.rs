@@ -5,8 +5,9 @@
 //!   funcione o no el video en ese momento;
 //! - un `#[global_allocator]` sobre el heap que el crt0 de ps2sdk ya dejo
 //!   montado, con lo que `alloc` (Box, Vec, String) funciona;
-//! - `init_screen`/`print`/`println!` sobre libdebug, para texto de ejemplo
-//!   hasta que exista `ps2-gs`.
+//! - `init_screen`/`print`/`println!` sobre libdebug y stdout (PCSX2 lo
+//!   vuelca a su log);
+//! - la aritmetica `f32` en la FPU del R5900 (`hw_float`), y `cycles()`.
 
 #![no_std]
 #![cfg_attr(target_arch = "mips64", feature(asm_experimental_arch))]
@@ -30,6 +31,10 @@ pub mod debug {
         unsafe { init_scr() };
     }
 
+    extern "C" {
+        fn printf(fmt: *const c_char, ...) -> core::ffi::c_int;
+    }
+
     pub(crate) struct Screen;
 
     impl fmt::Write for Screen {
@@ -39,7 +44,11 @@ pub mod debug {
             for chunk in s.as_bytes().chunks(127) {
                 let mut buf = [0u8; 128];
                 buf[..chunk.len()].copy_from_slice(chunk);
-                unsafe { scr_printf(c"%s".as_ptr(), buf.as_ptr() as *const c_char) };
+                unsafe {
+                    scr_printf(c"%s".as_ptr(), buf.as_ptr() as *const c_char);
+                    // Y a stdout: en PCSX2 sale en el log del emulador (emulog.txt).
+                    printf(c"%s".as_ptr(), buf.as_ptr() as *const c_char);
+                }
             }
             Ok(())
         }
@@ -70,6 +79,36 @@ pub fn cycles() -> u32 {
         core::arch::asm!("mfc0 $8, $9", ".word 0x0000040F", out("$8") c, options(nomem, nostack))
     };
     c
+}
+
+/// Aritmetica `f32` de todo el programa en la FPU del R5900.
+///
+/// LLVM no emite `add.s`/`mul.s` para esta CPU (su FPU no es IEEE: sin NaN,
+/// infinitos ni denormales, redondeo hacia cero) y llama a `__addsf3` & cia.,
+/// que `compiler_builtins` define *debiles* y por software (~300 ciclos).
+/// Estas definiciones fuertes las sustituyen al enlazar: cada `a * b` de
+/// Rust pasa a ser una llamada corta a `mul.s`, con la misma semantica que
+/// el C de ps2sdk compilado con ee-gcc. Para bucles calientes, `ps2_fpu`
+/// emite la instruccion en linea, sin la llamada. Con la feature `ieee-f32`
+/// se vuelve a las rutinas IEEE.
+#[cfg(all(target_arch = "mips64", not(feature = "ieee-f32")))]
+mod hw_float {
+    #[no_mangle]
+    extern "C" fn __addsf3(a: f32, b: f32) -> f32 {
+        ps2_fpu::add(a, b)
+    }
+    #[no_mangle]
+    extern "C" fn __subsf3(a: f32, b: f32) -> f32 {
+        ps2_fpu::sub(a, b)
+    }
+    #[no_mangle]
+    extern "C" fn __mulsf3(a: f32, b: f32) -> f32 {
+        ps2_fpu::mul(a, b)
+    }
+    #[no_mangle]
+    extern "C" fn __divsf3(a: f32, b: f32) -> f32 {
+        ps2_fpu::div(a, b)
+    }
 }
 
 #[panic_handler]

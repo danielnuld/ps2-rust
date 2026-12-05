@@ -3,12 +3,9 @@
 //! misma cuenta en C, en Rust normal (rutinas soft de LLVM) y con `ps2-fpu`.
 
 #![no_std]
-#![feature(asm_experimental_arch)]
 
 extern crate alloc;
 
-use alloc::format;
-use core::arch::asm;
 use core::hint::black_box;
 use ps2_rt::println;
 
@@ -25,7 +22,6 @@ extern "C" {
     fn c_dbl(a: f64) -> f64;
     fn c_calls_rust() -> i32;
     fn c_bench(n: u32, x: f32) -> f32;
-    fn c_log(s: *const u8);
 }
 
 #[no_mangle]
@@ -68,18 +64,18 @@ fn bench(f: impl Fn(u32, f32) -> f32) -> (f32, u32) {
 }
 
 /// A pantalla y al log de PCSX2 (printf del lado C).
-macro_rules! out {
-    ($($a:tt)*) => {{
-        let s = format!($($a)*);
-        println!("{}", s);
-        unsafe { c_log(format!("{}\n\0", s).as_ptr()) };
-    }};
-}
-
+#[cfg(feature = "main")]
 #[no_mangle]
 pub extern "C" fn rust_main() {
     ps2_rt::debug::init_screen();
-    out!("\n\n  ps2-rust: floats por hardware (6.3 / 7.1)\n");
+    run();
+    #[allow(clippy::empty_loop)]
+    loop {}
+}
+
+/// Corre la prueba, la imprime y devuelve si paso.
+pub fn run() -> bool {
+    println!("\n\n  ps2-rust: floats por hardware (6.3 / 7.1)\n");
 
     let r1 = unsafe { c_abi(1.5, 2.25, 4.0) };
     let r2 = unsafe { c_struct(S { x: 1.25, y: 7, z: 2.5 }) };
@@ -88,30 +84,29 @@ pub extern "C" fn rust_main() {
     let ok = [r1 == 8.25, r2 == 10.75, r3 == 7.0, r4 & 1 != 0, r4 & 2 != 0];
     let nombres = ["Rust->C f32,f64,f32", "Rust->C struct", "Rust->C f64", "C->Rust f32,f64,f32", "C->Rust struct"];
     for (n, ok) in nombres.iter().zip(ok) {
-        out!("  ABI {:<22} {}", n, if ok { "OK" } else { "FALLA" });
+        println!("  ABI {:<22} {}", n, if ok { "OK" } else { "FALLA" });
     }
-    out!("  (valores: {} {} {} {})", r1, r2, r3, r4);
+    println!("  (valores: {} {} {} {})", r1, r2, r3, r4);
 
     let fpu_ok = ps2_fpu::mul(1.5, 4.0) == 6.0
         && ps2_fpu::div(1.0, 4.0) == 0.25
         && ps2_fpu::sqrt(2.25) == 1.5
         && ps2_fpu::sub(1.0, 0.25) == 0.75;
-    out!("  ps2-fpu add/sub/mul/div/sqrt     {}", if fpu_ok { "OK" } else { "FALLA" });
+    println!("  ps2-fpu add/sub/mul/div/sqrt     {}", if fpu_ok { "OK" } else { "FALLA" });
     if !fpu_ok {
-        out!("    mul {} div {} sqrt {} sub {}", ps2_fpu::mul(1.5, 4.0), ps2_fpu::div(1.0, 4.0),
+        println!("    mul {} div {} sqrt {} sub {}", ps2_fpu::mul(1.5, 4.0), ps2_fpu::div(1.0, 4.0),
              ps2_fpu::sqrt(2.25), ps2_fpu::sub(1.0, 0.25));
     }
 
-    out!("\n  Banco: x = x*0.5 + 1, {} iteraciones (ciclos/iter)", N);
+    println!("\n  Banco: x = x*0.5 + 1, {} iteraciones (ciclos/iter)", N);
     let (rc, cc) = bench(|n, x| unsafe { c_bench(n, x) });
     let (rs, cs) = bench(rust_soft);
     let (rf, cf) = bench(rust_fpu);
-    out!("  C (ee-gcc)         {:>3}.{} -> {}", cc / 10, cc % 10, rc);
-    out!("  Rust f32 (soft)    {:>3}.{} -> {}", cs / 10, cs % 10, rs);
-    out!("  Rust ps2-fpu       {:>3}.{} -> {}", cf / 10, cf % 10, rf);
+    println!("  C (ee-gcc)         {:>3}.{} -> {}", cc / 10, cc % 10, rc);
+    println!("  Rust f32 (a*b+c)   {:>3}.{} -> {}", cs / 10, cs % 10, rs);
+    println!("  Rust ps2-fpu       {:>3}.{} -> {}", cf / 10, cf % 10, rf);
 
     let todo = ok.iter().all(|&b| b) && fpu_ok;
-    out!("\n  RESULTADO: {}", if todo { "TODO OK" } else { "HAY FALLAS" });
-    #[allow(clippy::empty_loop)]
-    loop {}
+    println!("\n  RESULTADO: {}", if todo { "TODO OK" } else { "HAY FALLAS" });
+    todo
 }

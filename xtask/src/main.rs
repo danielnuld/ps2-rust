@@ -56,6 +56,8 @@ struct Package {
     iop: bool,
     /// IRX propios que este ELF embebe; se construyen antes ([...] irx).
     irx: Vec<String>,
+    /// Fuentes C relativas al paquete ([...] c); por defecto el shim main.c.
+    c: Vec<String>,
 }
 
 fn load_package(root: &Path, arg: &str) -> Result<Package> {
@@ -85,10 +87,14 @@ fn load_package(root: &Path, arg: &str) -> Result<Package> {
     };
     let libs = strings("libs");
     let irx = strings("irx");
+    let mut c = strings("c");
+    if c.is_empty() {
+        c.push("main.c".into());
+    }
     let iop = meta.and_then(|p| p.get("iop")).and_then(|v| v.as_bool()).unwrap_or(false);
 
     let lib = name.replace('-', "_");
-    Ok(Package { name, lib, rel, libs, iop, irx })
+    Ok(Package { name, lib, rel, libs, iop, irx, c })
 }
 
 fn cmd_build(args: &[String]) -> Result<()> {
@@ -115,18 +121,24 @@ fn cmd_build(args: &[String]) -> Result<()> {
     fs::create_dir_all(root.join("target").join("ps2")).map_err(|e| e.to_string())?;
 
     println!("[2/2] enlazando {}.elf con ee-gcc", pkg.name);
-    let obj = format!("$SRC/target/ps2/{}_main.o", pkg.name);
     let extra_libs: String = pkg.libs.iter().map(|l| format!(" -l{l}")).collect();
-    let script = format!(
-        "set -e\n\
-         mips64r5900el-ps2-elf-gcc -D_EE -G0 -O2 -Wall \
-           -I\"$PS2SDK/ee/include\" -I\"$PS2SDK/common/include\" \
-           -c $SRC/{rel}/main.c -o {obj}\n\
-         mips64r5900el-ps2-elf-gcc -T\"$PS2SDK/ee/startup/linkfile\" -O2 \
-           -o $SRC/target/ps2/{name}.elf {obj} \
+    let mut script = String::from("set -e\n");
+    let mut objs = String::new();
+    for (i, c) in pkg.c.iter().enumerate() {
+        let obj = format!("$SRC/target/ps2/{}_{i}.o", pkg.name);
+        script += &format!(
+            "mips64r5900el-ps2-elf-gcc -D_EE -G0 -O2 -Wall \
+               -I\"$PS2SDK/ee/include\" -I\"$PS2SDK/common/include\" \
+               -c $SRC/{rel}/{c} -o {obj}\n",
+            rel = pkg.rel,
+        );
+        objs += &format!(" {obj}");
+    }
+    script += &format!(
+        "mips64r5900el-ps2-elf-gcc -T\"$PS2SDK/ee/startup/linkfile\" -O2 \
+           -o $SRC/target/ps2/{name}.elf{objs} \
            -L\"$PS2SDK/ee/lib\" -Wl,-zmax-page-size=128 \
            -L$SRC/target/ee/release -l{lib}{extra_libs}\n",
-        rel = pkg.rel,
         name = pkg.name,
         lib = pkg.lib,
     );

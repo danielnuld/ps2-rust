@@ -6,22 +6,12 @@
 
 extern crate alloc;
 
-use alloc::format;
 use ps2_rt::{cycles, println};
 
 extern "C" {
     fn c_load_irx(irx: *const u8, size: i32) -> i32;
     fn c_bind() -> i32;
     fn c_call(buf: *mut u8, size: i32) -> i32;
-    fn c_log(s: *const u8);
-}
-
-macro_rules! out {
-    ($($a:tt)*) => {{
-        let s = format!($($a)*);
-        println!("{}", s);
-        unsafe { c_log(format!("{}\n\0", s).as_ptr()) };
-    }};
 }
 
 #[repr(C, align(64))]
@@ -36,20 +26,27 @@ fn fnv1a(data: &[u8]) -> u32 {
     data.iter().fold(0x811C_9DC5u32, |h, &b| (h ^ b as u32).wrapping_mul(0x0100_0193))
 }
 
+#[cfg(feature = "main")]
 #[no_mangle]
 pub extern "C" fn rust_main() {
     ps2_rt::debug::init_screen();
-    out!("\n\n  ps2-rust: IOP (7.5), eco SIF con un IRX en Rust\n");
-    out!("  IRX embebido: {} bytes", IRX.0.len());
+    run();
+    #[allow(clippy::empty_loop)]
+    loop {}
+}
+
+/// Corre la prueba, la imprime y devuelve si paso.
+pub fn run() -> bool {
+    println!("\n\n  ps2-rust: IOP (7.5), eco SIF con un IRX en Rust\n");
+    println!("  IRX embebido: {} bytes", IRX.0.len());
 
     let r = unsafe { c_load_irx(IRX.0.as_ptr(), IRX.0.len() as i32) };
-    out!("  cargar IRX: {}", r);
+    println!("  cargar IRX: {}", r);
     let b = unsafe { c_bind() };
-    out!("  bind RPC: {}", if b == 0 { "OK" } else { "FALLA" });
+    println!("  bind RPC: {}", if b == 0 { "OK" } else { "FALLA" });
     if b != 0 {
-        out!("\n  RESULTADO: FALLA (el servidor no aparecio)");
-        #[allow(clippy::empty_loop)]
-        loop {}
+        println!("\n  RESULTADO: FALLA (el servidor no aparecio)");
+        return false;
     }
 
     // SAFETY: MSG solo se toca desde este hilo y el DMA de SIF termina
@@ -69,11 +66,10 @@ pub extern "C" fn rust_main() {
     esperado.reverse();
     let invertido = msg.0[16..] == esperado;
 
-    out!("  llamada RPC: {} ({} ciclos ida y vuelta)", c, dt);
-    out!("  suma IOP {:#010x}, EE {:#010x}: {}", suma_iop, suma_ee, if suma_iop == suma_ee { "OK" } else { "FALLA" });
-    out!("  bytes invertidos por el IOP: {}", if invertido { "OK" } else { "FALLA" });
+    println!("  llamada RPC: {} ({} ciclos ida y vuelta)", c, dt);
+    println!("  suma IOP {:#010x}, EE {:#010x}: {}", suma_iop, suma_ee, if suma_iop == suma_ee { "OK" } else { "FALLA" });
+    println!("  bytes invertidos por el IOP: {}", if invertido { "OK" } else { "FALLA" });
     let ok = c >= 0 && suma_iop == suma_ee && invertido;
-    out!("\n  RESULTADO: {}", if ok { "TODO OK" } else { "FALLA" });
-    #[allow(clippy::empty_loop)]
-    loop {}
+    println!("\n  RESULTADO: {}", if ok { "TODO OK" } else { "FALLA" });
+    ok
 }

@@ -12,6 +12,7 @@ members = [
     "crates/ps2-rt",
     "crates/ps2sdk-sys",
     "demo/cube",
+    "examples/bancos",
     "examples/float-abi",
     "examples/hello",
     "examples/iop-echo",
