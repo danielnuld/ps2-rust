@@ -281,6 +281,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "vu0-diag"
+version = "0.1.0"
+dependencies = [
+ "ps2-rt",
+ "ps2-vu0",
+]
+
+[[package]]
 name = "vu1-demo"
 version = "0.1.0"
 dependencies = [

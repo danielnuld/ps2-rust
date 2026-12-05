@@ -143,6 +143,11 @@ fn cmd_build(args: &[String]) -> Result<()> {
         lib = pkg.lib,
     );
     toolchain_sh(&root, &script)?;
+    let elf = root.join("target").join("ps2").join(format!("{}.elf", pkg.name));
+    let n = r5900_fpu_fixup(&elf)?;
+    if n > 0 {
+        println!("[r5900] {n} comparaciones de FPU unordered reescritas a ordenadas");
+    }
     println!("=> target/ps2/{}.elf", pkg.name);
 
     if do_strip {
@@ -197,6 +202,128 @@ fn build_irx(root: &Path, pkg: &Package) -> Result<()> {
     toolchain_sh(root, &script)?;
     println!("=> target/ps2/{}.irx", pkg.name);
     Ok(())
+}
+
+/// LLVM 23 con `cpu: r5900` emite comparaciones de FPU que el R5900 no
+/// tiene (`c.un.s`, `c.ult.s`, `c.ule.s`...: excepcion de instruccion
+/// reservada en consola; PCSX2 las acepta y da resultados erroneos). Su FPU
+/// solo implementa C.F, C.EQ, C.LT y C.LE, y no tiene NaN: "unordered" es
+/// siempre falso, asi que cada variante U equivale exactamente a la ordenada
+/// (c.ult -> c.lt, c.ule -> c.le, c.ueq -> c.eq, c.un -> c.f), y las
+/// variantes con excepcion (0x38..0x3F) a las mismas. Se reescriben en el ELF
+/// enlazado y despues se exige que no quede ninguna instruccion de COP1 fuera
+/// del repertorio del R5900. Devuelve cuantas se reescribieron.
+fn r5900_fpu_fixup(elf: &Path) -> Result<usize> {
+    let mut img = fs::read(elf).map_err(|e| format!("{}: {e}", elf.display()))?;
+    let (n, malas) = fixup_cop1(&mut img)?;
+    if !malas.is_empty() {
+        return Err(format!(
+            "{}: instrucciones de FPU que el R5900 no tiene: {}",
+            elf.display(),
+            malas.iter().map(|(a, w)| format!("{a:#x}: {w:#010x}")).collect::<Vec<_>>().join(", ")
+        ));
+    }
+    if n > 0 {
+        fs::write(elf, &img).map_err(|e| e.to_string())?;
+    }
+    Ok(n)
+}
+
+/// Repertorio COP1 del R5900 en formato S (funct), segun el manual de la EE.
+const R5900_COP1_S: &[u32] = &[
+    0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x16, 0x18, 0x19, 0x1A, 0x1C, 0x1D, 0x1E,
+    0x1F, 0x24, 0x28, 0x29, 0x30, 0x32, 0x34, 0x36,
+];
+
+/// Recorre las secciones ejecutables de un ELF32 little-endian. Devuelve
+/// (reescritas, [(direccion, palabra)] que siguen sin ser del R5900).
+fn fixup_cop1(img: &mut [u8]) -> Result<(usize, Vec<(u32, u32)>)> {
+    let rd32 = |b: &[u8], o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap());
+    let rd16 = |b: &[u8], o: usize| u16::from_le_bytes(b[o..o + 2].try_into().unwrap()) as usize;
+    if img.len() < 52 || &img[..4] != b"ELF" || img[4] != 1 || img[5] != 1 {
+        return Err("no es un ELF32 little-endian".into());
+    }
+    let (shoff, shentsize, shnum) = (rd32(img, 0x20) as usize, rd16(img, 0x2E), rd16(img, 0x30));
+    let mut n = 0;
+    let mut malas = Vec::new();
+    for i in 0..shnum {
+        let sh = shoff + i * shentsize;
+        let (ty, flags, addr) = (rd32(img, sh + 4), rd32(img, sh + 8), rd32(img, sh + 12));
+        let (off, size) = (rd32(img, sh + 16) as usize, rd32(img, sh + 20) as usize);
+        // SHT_PROGBITS con SHF_EXECINSTR.
+        if ty != 1 || flags & 0x4 == 0 {
+            continue;
+        }
+        for o in (off..off + size - size % 4).step_by(4) {
+            let mut w = rd32(img, o);
+            if w >> 26 != 0x11 {
+                continue;
+            }
+            let (fmt, funct) = (w >> 21 & 0x1F, w & 0x3F);
+            match fmt {
+                // Formato S: compara (fd=0) 0x30..0x3F no soportadas -> ordenada.
+                0x10 if funct >= 0x30 && !R5900_COP1_S.contains(&funct) && w >> 6 & 0x1F == 0 => {
+                    w = w & !0x3F | (funct & 0x37 & !1);
+                    img[o..o + 4].copy_from_slice(&w.to_le_bytes());
+                    n += 1;
+                }
+                0x10 if !R5900_COP1_S.contains(&funct) => malas.push((addr + (o - off) as u32, w)),
+                // Formato W: solo CVT.S.W.
+                0x14 if funct != 0x20 => malas.push((addr + (o - off) as u32, w)),
+                // D, L: el R5900 no tiene doble precision.
+                0x11 | 0x15 => malas.push((addr + (o - off) as u32, w)),
+                _ => {}
+            }
+        }
+    }
+    Ok((n, malas))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// ELF32 minimo con una seccion .text ejecutable que contiene `words`.
+    fn elf(words: &[u32]) -> Vec<u8> {
+        let mut b = vec![0u8; 52];
+        b[..6].copy_from_slice(b"ELF");
+        let text_off = b.len();
+        for w in words {
+            b.extend_from_slice(&w.to_le_bytes());
+        }
+        let shoff = b.len();
+        b[0x20..0x24].copy_from_slice(&(shoff as u32).to_le_bytes());
+        b[0x2E..0x30].copy_from_slice(&40u16.to_le_bytes());
+        b[0x30..0x32].copy_from_slice(&1u16.to_le_bytes());
+        let mut sh = [0u8; 40];
+        sh[4..8].copy_from_slice(&1u32.to_le_bytes()); // PROGBITS
+        sh[8..12].copy_from_slice(&6u32.to_le_bytes()); // ALLOC|EXEC
+        sh[12..16].copy_from_slice(&0x100000u32.to_le_bytes());
+        sh[16..20].copy_from_slice(&(text_off as u32).to_le_bytes());
+        sh[20..24].copy_from_slice(&(words.len() as u32 * 4).to_le_bytes());
+        b.extend_from_slice(&sh);
+        b
+    }
+
+    #[test]
+    fn reescribe_unordered_y_rechaza_lo_demas() {
+        // c.ult.s $f1,$f2 (visto en <&f32 as Debug>::fmt), c.ule.s, c.un.s,
+        // c.lt.s (ya valida), add.s (valida) y un addiu (no COP1).
+        let mut img = elf(&[0x46020835, 0x46020837, 0x46020831, 0x46020834, 0x46020800, 0x24050001]);
+        let (n, malas) = fixup_cop1(&mut img).unwrap();
+        assert_eq!(n, 3);
+        assert!(malas.is_empty());
+        let w = |i: usize| u32::from_le_bytes(img[52 + i * 4..56 + i * 4].try_into().unwrap());
+        assert_eq!(w(0), 0x46020834); // c.lt.s
+        assert_eq!(w(1), 0x46020836); // c.le.s
+        assert_eq!(w(2), 0x46020830); // c.f.s
+        assert_eq!(w(3), 0x46020834);
+
+        // trunc.w.s (0x0D) y add.d no existen en el R5900.
+        let mut img = elf(&[0x4600000D, 0x46200000]);
+        let (_, malas) = fixup_cop1(&mut img).unwrap();
+        assert_eq!(malas.len(), 2);
+    }
 }
 
 fn cmd_strip(args: &[String]) -> Result<()> {

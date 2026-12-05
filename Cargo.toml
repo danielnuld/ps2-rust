@@ -19,6 +19,7 @@ members = [
     "examples/mmi-bench",
     "examples/rt-demo",
     "examples/vu0-bench",
+    "examples/vu0-diag",
     "examples/suite",
     "examples/triangle",
     "examples/vu1-demo",

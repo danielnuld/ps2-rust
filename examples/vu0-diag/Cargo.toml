@@ -1,0 +1,15 @@
+[package]
+name = "vu0-diag"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+ps2-rt = { path = "../../crates/ps2-rt" }
+ps2-vu0 = { path = "../../crates/ps2-vu0" }
+
+[package.metadata.ps2]
+libs = ["debug"]
+c = ["main.c", "helpers.c"]
