@@ -1,0 +1,15 @@
+[package]
+name = "iop-echo"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+ps2-rt = { path = "../../crates/ps2-rt" }
+
+[package.metadata.ps2]
+libs = ["debug", "patches"]
+# Se construye antes y se embebe con include_bytes!.
+irx = ["iop/echo"]

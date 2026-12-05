@@ -1,0 +1,12 @@
+[package]
+name = "echo"
+version = "0.1.0"
+edition = "2021"
+
+# Modulo IRX para el IOP (R3000A): `cargo xtask irx iop/echo`.
+[lib]
+crate-type = ["staticlib"]
+
+[package.metadata.ps2]
+# Modulos del IOP que importa el shim C (imports.lst).
+iop = true

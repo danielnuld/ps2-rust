@@ -52,6 +52,10 @@ struct Package {
     rel: String,
     /// Librerias de ps2sdk contra las que enlazar ([package.metadata.ps2] libs).
     libs: Vec<String>,
+    /// Modulo del IOP (IRX) en vez de ELF de la EE ([package.metadata.ps2] iop).
+    iop: bool,
+    /// IRX propios que este ELF embebe; se construyen antes ([...] irx).
+    irx: Vec<String>,
 }
 
 fn load_package(root: &Path, arg: &str) -> Result<Package> {
@@ -69,21 +73,22 @@ fn load_package(root: &Path, arg: &str) -> Result<Package> {
         .ok_or_else(|| format!("{} no tiene [package].name", manifest.display()))?
         .to_string();
 
-    let libs = doc
+    let meta = doc
         .get("package")
         .and_then(|p| p.get("metadata"))
-        .and_then(|m| m.get("ps2"))
-        .and_then(|p| p.get("libs"))
-        .and_then(|v| v.as_array())
-        .map(|a| {
-            a.iter()
-                .filter_map(|v| v.as_str().map(String::from))
-                .collect()
-        })
-        .unwrap_or_default();
+        .and_then(|m| m.get("ps2"));
+    let strings = |key: &str| -> Vec<String> {
+        meta.and_then(|p| p.get(key))
+            .and_then(|v| v.as_array())
+            .map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect())
+            .unwrap_or_default()
+    };
+    let libs = strings("libs");
+    let irx = strings("irx");
+    let iop = meta.and_then(|p| p.get("iop")).and_then(|v| v.as_bool()).unwrap_or(false);
 
     let lib = name.replace('-', "_");
-    Ok(Package { name, lib, rel, libs })
+    Ok(Package { name, lib, rel, libs, iop, irx })
 }
 
 fn cmd_build(args: &[String]) -> Result<()> {
@@ -96,20 +101,15 @@ fn cmd_build(args: &[String]) -> Result<()> {
     let root = repo_root();
     let pkg = load_package(&root, dir)?;
 
-    // Mitad 1: la staticlib, en el host.
-    println!("[1/2] cargo rustc -p {} (target ee.json, build-std)", pkg.name);
-    let status = Command::new("cargo")
-        .current_dir(&root)
-        // `rustc --crate-type staticlib`: los paquetes que otros reusan (triangle,
-        // cube) son rlib en su Cargo.toml; un crate-type mixto apagaria el LTO.
-        .args(["rustc", "--release", "--package", &pkg.name, "--crate-type", "staticlib", "--target"])
-        .arg(root.join("ee.json"))
-        .args(["-Zbuild-std=core,alloc", "-Zjson-target-spec"])
-        .status()
-        .map_err(|e| format!("no puedo lanzar cargo: {e}"))?;
-    if !status.success() {
-        return Err("la compilacion de Rust fallo".into());
+    if pkg.iop {
+        return build_irx(&root, &pkg);
     }
+    for dep in &pkg.irx {
+        build_irx(&root, &load_package(&root, dep)?)?;
+    }
+
+    // Mitad 1: la staticlib, en el host.
+    cargo_staticlib(&root, &pkg, "ee.json", "core,alloc")?;
 
     // Mitad 2: shim C + enlazado, con el toolchain de ps2dev (WSL o Docker).
     fs::create_dir_all(root.join("target").join("ps2")).map_err(|e| e.to_string())?;
@@ -136,6 +136,54 @@ fn cmd_build(args: &[String]) -> Result<()> {
     if do_strip {
         strip_elf(&root, &pkg.name)?;
     }
+    Ok(())
+}
+
+/// `cargo rustc --crate-type staticlib` del paquete para el target dado.
+fn cargo_staticlib(root: &Path, pkg: &Package, target: &str, std: &str) -> Result<()> {
+    println!("[rust] cargo rustc -p {} (target {target}, build-std={std})", pkg.name);
+    let status = Command::new("cargo")
+        .current_dir(root)
+        // `rustc --crate-type staticlib`: los paquetes que otros reusan (triangle,
+        // cube) son rlib en su Cargo.toml; un crate-type mixto apagaria el LTO.
+        .args(["rustc", "--release", "--package", &pkg.name, "--crate-type", "staticlib", "--target"])
+        .arg(root.join(target))
+        .arg(format!("-Zbuild-std={std}"))
+        .arg("-Zjson-target-spec")
+        .status()
+        .map_err(|e| format!("no puedo lanzar cargo: {e}"))?;
+    if !status.success() {
+        return Err("la compilacion de Rust fallo".into());
+    }
+    Ok(())
+}
+
+/// Modulo del IOP: staticlib de Rust (target iop.json, R3000A) + shim C con
+/// las tablas de import de ps2sdk (imports.lst), enlazado reubicable con
+/// iop-gcc y convertido a IRX con iopfixup. Mismos flags que
+/// ps2sdk/samples/Makefile.iopglobal. Salida: target/ps2/<nombre>.irx.
+fn build_irx(root: &Path, pkg: &Package) -> Result<()> {
+    cargo_staticlib(root, pkg, "iop.json", "core")?;
+    fs::create_dir_all(root.join("target").join("ps2")).map_err(|e| e.to_string())?;
+    println!("[irx] enlazando {}.irx con iop-gcc + iopfixup", pkg.name);
+    let script = format!(
+        "set -e
+         O=$SRC/target/ps2/irx-{name}; mkdir -p $O
+         CF=\"-D_IOP -fno-builtin -G0 -Os -Wall -msoft-float -mno-explicit-relocs            -I$PS2SDK/iop/include -I$PS2SDK/common/include -I$SRC/{rel}\"
+         {{ echo '#include \"irx_imports.h\"'; cat $SRC/{rel}/imports.lst; }} > $O/imports.c
+         mipsel-none-elf-gcc $CF -fno-toplevel-reorder -c $O/imports.c -o $O/imports.o
+         mipsel-none-elf-gcc $CF -c $SRC/{rel}/main.c -o $O/main.o
+         mipsel-none-elf-gcc -T$PS2SDK/iop/startup/linkfile -Os -o $O/{name}.elf            $O/imports.o $O/main.o -L$SRC/target/iop/release -l{lib} -nostdlib -dc -r
+         mipsel-none-elf-strip --strip-unneeded --remove-section=.pdr --remove-section=.comment            --remove-section=.mdebug.abi32 --remove-section=.gnu.attributes -o $O/{name}.s.elf $O/{name}.elf
+         iopfixup --rb --irx1 --allow-zero-text -o $SRC/target/ps2/{name}.irx $O/{name}.s.elf
+         ls -l $SRC/target/ps2/{name}.irx
+",
+        rel = pkg.rel,
+        name = pkg.name,
+        lib = pkg.lib,
+    );
+    toolchain_sh(root, &script)?;
+    println!("=> target/ps2/{}.irx", pkg.name);
     Ok(())
 }
 
@@ -297,7 +345,7 @@ fn toolchain_sh(root: &Path, script: &str) -> Result<()> {
     let src = wsl_path(root)?;
     let full = format!(
         "set -e\nexport PS2DEV={WSL_PS2DEV} PS2SDK={WSL_PS2DEV}/ps2sdk \
-         PATH={WSL_PS2DEV}/ee/bin:$PATH SRC='{src}'\n{script}"
+         PATH={WSL_PS2DEV}/ee/bin:{WSL_PS2DEV}/iop/bin:{WSL_PS2DEV}/ps2sdk/bin:$PATH SRC='{src}'\n{script}"
     );
     let status = Command::new("wsl")
         .args(["-e", "bash", "-c", &full])
