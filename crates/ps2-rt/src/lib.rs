@@ -9,6 +9,7 @@
 //!   hasta que exista `ps2-gs`.
 
 #![no_std]
+#![cfg_attr(target_arch = "mips64", feature(asm_experimental_arch))]
 
 use core::alloc::{GlobalAlloc, Layout};
 use core::ffi::{c_char, c_void};
@@ -57,6 +58,18 @@ macro_rules! println {
         $crate::debug::print(core::format_args!($($arg)*));
         $crate::debug::print(core::format_args!("\n"));
     }};
+}
+
+/// Contador de ciclos de COP0 (Count, a la frecuencia de la CPU: 294.912 MHz).
+/// Da la vuelta cada ~14.5 s: restar con `wrapping_sub`.
+#[cfg(target_arch = "mips64")]
+pub fn cycles() -> u32 {
+    let c: u32;
+    // .word 0x0000040F = sync.p (el ensamblador de LLVM no lo conoce).
+    unsafe {
+        core::arch::asm!("mfc0 $8, $9", ".word 0x0000040F", out("$8") c, options(nomem, nostack))
+    };
+    c
 }
 
 #[panic_handler]

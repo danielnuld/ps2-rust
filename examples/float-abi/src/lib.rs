@@ -38,13 +38,7 @@ pub extern "C" fn r_struct(s: S) -> f32 {
     s.x + s.z + s.y as f32
 }
 
-/// Contador de ciclos de COP0 (Count, a la frecuencia de la CPU: 294.912 MHz).
-fn ticks() -> u32 {
-    let c: u32;
-    // .word = sync.p (el ensamblador de LLVM no lo conoce)
-    unsafe { asm!("mfc0 $8, $9", ".word 0x0000040F", out("$8") c, options(nomem, nostack)) };
-    c
-}
+use ps2_rt::cycles as ticks;
 
 const N: u32 = 1_000_000;
 
