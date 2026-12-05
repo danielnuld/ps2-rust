@@ -2,9 +2,9 @@
 //! contenedor ps2dev y commiteados (no editar a mano; ver bindings/VERSION).
 //!
 //! Cada modulo es una feature: los crates declaran que superficie del SDK
-//! tocan. Politica de floats: ninguna firma expone `f32`/`f64` mientras Rust
-//! compile en soft-float (design.md, Decision 3); lo verifica mecanicamente
-//! `xtask/tests/float_policy.rs`.
+//! tocan. Floats: Rust compila hard-float con la ABI de ee-gcc (tarea 6.3),
+//! asi que `f32`/`f64` pueden cruzar el FFI; `xtask/tests/float_policy.rs`
+//! impide volver a soft-float.
 //!
 //! Los modulos son autocontenidos: un mismo typedef de ps2sdk aparece en
 //! varios modulos como tipos Rust *distintos*. Si algun dia una firma cruza

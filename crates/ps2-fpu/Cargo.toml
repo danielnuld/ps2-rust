@@ -1,0 +1,6 @@
+[package]
+name = "ps2-fpu"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]

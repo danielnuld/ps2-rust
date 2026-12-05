@@ -30,7 +30,8 @@ sólo hace falta regenerarlos si cambia la imagen ps2dev:
 
     cargo xtask bindgen
 
-La política de floats en el FFI (prohibidos mientras Rust vaya en soft-float)
+La política de floats (Rust en hard-float con la ABI de ee-gcc; `ps2-fpu` para
+aritmética nativa de la FPU)
 se verifica con `cargo test --package xtask`.
 
 El plan completo vive en OpenSpec:

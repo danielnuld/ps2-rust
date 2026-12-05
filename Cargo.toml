@@ -2,11 +2,13 @@
 resolver = "2"
 members = [
     "xtask",
+    "crates/ps2-fpu",
     "crates/ps2-gs",
     "crates/ps2-pad",
     "crates/ps2-rt",
     "crates/ps2sdk-sys",
     "demo/cube",
+    "examples/float-abi",
     "examples/hello",
     "examples/rt-demo",
     "examples/suite",
