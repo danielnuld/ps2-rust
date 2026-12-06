@@ -15,7 +15,7 @@ ps2dev toolchain (Docker or WSL). Check everything works with:
 
 1. Fork the repo and create a branch from `master`.
 2. Make your change. Keep it focused: one topic per pull request.
-3. Run `cargo fmt` and `cargo test --package xtask`.
+3. Match the surrounding code style and run `cargo test --package xtask`.
 4. Build every example your change touches with `cargo xtask build <dir> --strip`.
 5. Open a pull request describing what changed and how you tested it.
 
