@@ -23,7 +23,10 @@ pub struct GifPacket<const CAP: usize> {
 
 impl<const CAP: usize> GifPacket<CAP> {
     pub fn new() -> Self {
-        Self { qw: [Qword([0, 0]); CAP], len: 1 }
+        Self {
+            qw: [Qword([0, 0]); CAP],
+            len: 1,
+        }
     }
 
     /// Vacia el packet (la ranura del tag queda reservada).

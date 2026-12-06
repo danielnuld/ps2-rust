@@ -45,7 +45,10 @@ mod hw {
     }
 
     pub fn write_data(qw: usize, words: &[u32]) {
-        assert!(qw * 4 + words.len() <= DATA_QW * 4, "fuera de la memoria de datos");
+        assert!(
+            qw * 4 + words.len() <= DATA_QW * 4,
+            "fuera de la memoria de datos"
+        );
         wait();
         for (i, &w) in words.iter().enumerate() {
             unsafe { write_volatile((DATA as *mut u32).add(qw * 4 + i), w) };
@@ -53,7 +56,10 @@ mod hw {
     }
 
     pub fn read_data(qw: usize, out: &mut [u32]) {
-        assert!(qw * 4 + out.len() <= DATA_QW * 4, "fuera de la memoria de datos");
+        assert!(
+            qw * 4 + out.len() <= DATA_QW * 4,
+            "fuera de la memoria de datos"
+        );
         wait();
         for (i, w) in out.iter_mut().enumerate() {
             *w = unsafe { read_volatile((DATA as *const u32).add(qw * 4 + i)) };

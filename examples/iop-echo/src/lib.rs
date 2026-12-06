@@ -23,7 +23,9 @@ const LEN: usize = 256;
 static mut MSG: Align64<[u8; 16 + LEN]> = Align64([0; 16 + LEN]);
 
 fn fnv1a(data: &[u8]) -> u32 {
-    data.iter().fold(0x811C_9DC5u32, |h, &b| (h ^ b as u32).wrapping_mul(0x0100_0193))
+    data.iter().fold(0x811C_9DC5u32, |h, &b| {
+        (h ^ b as u32).wrapping_mul(0x0100_0193)
+    })
 }
 
 #[cfg(feature = "main")]
@@ -67,8 +69,16 @@ pub fn run() -> bool {
     let invertido = msg.0[16..] == esperado;
 
     println!("  llamada RPC: {} ({} ciclos ida y vuelta)", c, dt);
-    println!("  suma IOP {:#010x}, EE {:#010x}: {}", suma_iop, suma_ee, if suma_iop == suma_ee { "OK" } else { "FALLA" });
-    println!("  bytes invertidos por el IOP: {}", if invertido { "OK" } else { "FALLA" });
+    println!(
+        "  suma IOP {:#010x}, EE {:#010x}: {}",
+        suma_iop,
+        suma_ee,
+        if suma_iop == suma_ee { "OK" } else { "FALLA" }
+    );
+    println!(
+        "  bytes invertidos por el IOP: {}",
+        if invertido { "OK" } else { "FALLA" }
+    );
     let ok = c >= 0 && suma_iop == suma_ee && invertido;
     println!("\n  RESULTADO: {}", if ok { "TODO OK" } else { "FALLA" });
     ok

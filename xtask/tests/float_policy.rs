@@ -26,14 +26,20 @@ fn has_word(s: &str, w: &str) -> bool {
 #[test]
 fn target_hard_float_como_ps2sdk() {
     let spec = fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join("ee.json"),
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .join("ee.json"),
     )
     .unwrap();
     assert!(
         !spec.contains("soft-float"),
         "ee.json con soft-float: la ABI de floats dejaria de coincidir con ps2sdk"
     );
-    assert!(spec.contains("\"llvm-abiname\": \"n32\""), "ee.json debe usar N32, como ee-gcc");
+    assert!(
+        spec.contains("\"llvm-abiname\": \"n32\""),
+        "ee.json debe usar N32, como ee-gcc"
+    );
 }
 
 /// El crate del demo tampoco contiene floats (spec demo-cube): toda la

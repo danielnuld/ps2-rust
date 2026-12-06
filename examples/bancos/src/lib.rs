@@ -37,7 +37,10 @@ pub extern "C" fn rust_main() {
         println!("  {:<28} {}", nombre, if ok { "OK" } else { "FALLA" });
     }
     let todo = res.iter().all(|&b| b);
-    println!("\n  RESULTADO: {}", if todo { "TODO OK" } else { "HAY FALLAS" });
+    println!(
+        "\n  RESULTADO: {}",
+        if todo { "TODO OK" } else { "HAY FALLAS" }
+    );
     #[allow(clippy::empty_loop)]
     loop {}
 }

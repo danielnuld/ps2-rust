@@ -78,11 +78,23 @@ pub fn run() -> bool {
     println!("\n\n  ps2-rust: floats por hardware (6.3 / 7.1)\n");
 
     let r1 = unsafe { c_abi(1.5, 2.25, 4.0) };
-    let r2 = unsafe { c_struct(S { x: 1.25, y: 7, z: 2.5 }) };
+    let r2 = unsafe {
+        c_struct(S {
+            x: 1.25,
+            y: 7,
+            z: 2.5,
+        })
+    };
     let r3 = unsafe { c_dbl(3.25) };
     let r4 = unsafe { c_calls_rust() };
     let ok = [r1 == 8.25, r2 == 10.75, r3 == 7.0, r4 & 1 != 0, r4 & 2 != 0];
-    let nombres = ["Rust->C f32,f64,f32", "Rust->C struct", "Rust->C f64", "C->Rust f32,f64,f32", "C->Rust struct"];
+    let nombres = [
+        "Rust->C f32,f64,f32",
+        "Rust->C struct",
+        "Rust->C f64",
+        "C->Rust f32,f64,f32",
+        "C->Rust struct",
+    ];
     for (n, ok) in nombres.iter().zip(ok) {
         println!("  ABI {:<22} {}", n, if ok { "OK" } else { "FALLA" });
     }
@@ -92,10 +104,18 @@ pub fn run() -> bool {
         && ps2_fpu::div(1.0, 4.0) == 0.25
         && ps2_fpu::sqrt(2.25) == 1.5
         && ps2_fpu::sub(1.0, 0.25) == 0.75;
-    println!("  ps2-fpu add/sub/mul/div/sqrt     {}", if fpu_ok { "OK" } else { "FALLA" });
+    println!(
+        "  ps2-fpu add/sub/mul/div/sqrt     {}",
+        if fpu_ok { "OK" } else { "FALLA" }
+    );
     if !fpu_ok {
-        println!("    mul {} div {} sqrt {} sub {}", ps2_fpu::mul(1.5, 4.0), ps2_fpu::div(1.0, 4.0),
-             ps2_fpu::sqrt(2.25), ps2_fpu::sub(1.0, 0.25));
+        println!(
+            "    mul {} div {} sqrt {} sub {}",
+            ps2_fpu::mul(1.5, 4.0),
+            ps2_fpu::div(1.0, 4.0),
+            ps2_fpu::sqrt(2.25),
+            ps2_fpu::sub(1.0, 0.25)
+        );
     }
 
     println!("\n  Banco: x = x*0.5 + 1, {} iteraciones (ciclos/iter)", N);
@@ -107,6 +127,9 @@ pub fn run() -> bool {
     println!("  Rust ps2-fpu       {:>3}.{} -> {}", cf / 10, cf % 10, rf);
 
     let todo = ok.iter().all(|&b| b) && fpu_ok;
-    println!("\n  RESULTADO: {}", if todo { "TODO OK" } else { "HAY FALLAS" });
+    println!(
+        "\n  RESULTADO: {}",
+        if todo { "TODO OK" } else { "HAY FALLAS" }
+    );
     todo
 }

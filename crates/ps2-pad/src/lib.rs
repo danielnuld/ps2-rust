@@ -76,13 +76,18 @@ impl Pad {
             sys::padInit(0);
             sys::padPortOpen(0, 0, buf.0.as_mut_ptr() as *mut c_void);
         }
-        Pad { port: 0, slot: 0, _buf: buf, analog_requested: false }
+        Pad {
+            port: 0,
+            slot: 0,
+            _buf: buf,
+            analog_requested: false,
+        }
     }
 
     /// Estado de este frame. Neutro si el mando no esta listo o no existe.
     pub fn poll(&mut self) -> State {
-        let ready = unsafe { sys::padGetState(self.port, self.slot) }
-            == sys::PAD_STATE_STABLE as i32;
+        let ready =
+            unsafe { sys::padGetState(self.port, self.slot) } == sys::PAD_STATE_STABLE as i32;
         if !ready {
             return State::default();
         }

@@ -58,7 +58,12 @@ pub fn run() -> bool {
     let mut d_m = vec![Q::default(); BLOQUE];
 
     let c = medir(|| unsafe {
-        c_avg_round(d_c.as_mut_ptr().cast(), a.as_ptr().cast(), b.as_ptr().cast(), (BLOQUE * 16) as u32);
+        c_avg_round(
+            d_c.as_mut_ptr().cast(),
+            a.as_ptr().cast(),
+            b.as_ptr().cast(),
+            (BLOQUE * 16) as u32,
+        );
         black_box(&d_c);
     });
     let s = medir(|| {
@@ -74,6 +79,13 @@ pub fn run() -> bool {
     println!("  C escalar (ee-gcc)   {:>5} ciclos/bloque", c);
     println!("  Rust escalar         {:>5} ciclos/bloque", s);
     println!("  Rust ps2-mmi         {:>5} ciclos/bloque", m);
-    println!("\n  RESULTADO: {}", if ok { "TODO OK (los tres coinciden)" } else { "FALLA: resultados distintos" });
+    println!(
+        "\n  RESULTADO: {}",
+        if ok {
+            "TODO OK (los tres coinciden)"
+        } else {
+            "FALLA: resultados distintos"
+        }
+    );
     ok
 }

@@ -29,14 +29,26 @@ macro_rules! op2 {
     };
 }
 
-op2!(/// `add.s`
-    add, "add.s");
-op2!(/// `sub.s`
-    sub, "sub.s");
-op2!(/// `mul.s`
-    mul, "mul.s");
-op2!(/// `div.s` (sin excepcion por cero: el R5900 satura)
-    div, "div.s");
+op2!(
+    /// `add.s`
+    add,
+    "add.s"
+);
+op2!(
+    /// `sub.s`
+    sub,
+    "sub.s"
+);
+op2!(
+    /// `mul.s`
+    mul,
+    "mul.s"
+);
+op2!(
+    /// `div.s` (sin excepcion por cero: el R5900 satura)
+    div,
+    "div.s"
+);
 
 /// `sqrt.s`. En el R5900 el operando va en el campo `ft` (bits 20..16), no
 /// en `fs` como en MIPS IV; el ensamblador de LLVM lo codifica en `fs` y la
@@ -45,8 +57,6 @@ op2!(/// `div.s` (sin excepcion por cero: el R5900 satura)
 #[inline(always)]
 pub fn sqrt(a: f32) -> f32 {
     let r: f32;
-    unsafe {
-        asm!(".word 0x460C0004", out("$f0") r, in("$f12") a, options(pure, nomem, nostack))
-    };
+    unsafe { asm!(".word 0x460C0004", out("$f0") r, in("$f12") a, options(pure, nomem, nostack)) };
     r
 }
