@@ -81,6 +81,9 @@ Then add the package to `members` in the root `Cargo.toml`.
   infinities or denormals). Checked by `cargo test --package xtask`.
 - Code comments are in Spanish.
 - Bindings only need regenerating if ps2sdk changes: `cargo xtask bindgen`.
+- Projects that link their own ELF with `ee-gcc` should run
+  `cargo xtask fixup <elf>` on it afterwards: it rewrites the unordered FPU
+  compares the R5900 lacks and fails if other unsupported COP1 instructions remain.
 
 ## License
 

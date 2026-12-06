@@ -20,10 +20,12 @@ fn main() {
         Some("build") => cmd_build(&args[1..]),
         Some("strip") => cmd_strip(&args[1..]),
         Some("bindgen") => cmd_bindgen(),
+        Some("fixup") => cmd_fixup(&args[1..]),
         _ => {
             eprintln!("uso: cargo xtask build <dir-del-paquete> [--strip]");
             eprintln!("     cargo xtask strip <dir-del-paquete>");
             eprintln!("     cargo xtask bindgen");
+            eprintln!("     cargo xtask fixup <elf>");
             eprintln!();
             eprintln!("ejemplo: cargo xtask build examples/hello");
             std::process::exit(2);
@@ -262,6 +264,17 @@ fn r5900_fpu_fixup(elf: &Path) -> Result<usize> {
     Ok(n)
 }
 
+/// `cargo xtask fixup <elf>`: el mismo arreglo de FPU sobre un ELF ya
+/// enlazado fuera de xtask (ruta relativa al directorio actual).
+fn cmd_fixup(args: &[String]) -> Result<()> {
+    let elf = Path::new(args.first().ok_or("falta la ruta del ELF")?);
+    match r5900_fpu_fixup(elf)? {
+        0 => println!("[r5900] {}: sin cambios", elf.display()),
+        n => println!("[r5900] {n} comparaciones de FPU unordered reescritas a ordenadas"),
+    }
+    Ok(())
+}
+
 /// Repertorio COP1 del R5900 en formato S (funct), segun el manual de la EE.
 const R5900_COP1_S: &[u32] = &[
     0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x16, 0x18, 0x19, 0x1A, 0x1C, 0x1D, 0x1E, 0x1F,
@@ -358,6 +371,16 @@ mod tests {
         let mut img = elf(&[0x4600000D, 0x46200000]);
         let (_, malas) = fixup_cop1(&mut img).unwrap();
         assert_eq!(malas.len(), 2);
+    }
+
+    #[test]
+    fn fixup_reescribe_el_fichero() {
+        let p = env::temp_dir().join(format!("xtask-fixup-{}.elf", std::process::id()));
+        fs::write(&p, elf(&[0x46020835])).unwrap(); // c.ult.s
+        cmd_fixup(&[p.to_string_lossy().into_owned()]).unwrap();
+        let img = fs::read(&p).unwrap();
+        fs::remove_file(&p).unwrap();
+        assert_eq!(&img[52..56], &0x46020834u32.to_le_bytes()); // c.lt.s
     }
 }
 
