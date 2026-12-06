@@ -1,6 +1,6 @@
 //! El Graphics Synthesizer en crudo desde Rust seguro.
 //!
-//! v0 (fase 3): NTSC 640x448 entrelazado, CT32, doble buffer, packets A+D.
+//! NTSC 640x448 entrelazado, CT32, doble buffer, packets A+D.
 //! Sin gsKit ni libgraph: el modo de video se programa por syscall + MMIO y
 //! el dibujado por GIF packets que el canal 2 del DMAC lleva al GS.
 //!

@@ -1,4 +1,4 @@
-/* Lado C del banco MMI (tarea 7.2): la media con redondeo escalar compilada
+/* Lado C del banco MMI: la media con redondeo escalar compilada
    por ee-gcc -O2, como referencia de lo que haria un port directo del C. */
 #include <stdio.h>
 

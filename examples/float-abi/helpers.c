@@ -1,4 +1,4 @@
-/* Lado C de la prueba de floats (tarea 6.3 / 7.1): funciones con f32/f64 en
+/* Lado C de la prueba de floats: funciones con f32/f64 en
    la firma, compiladas por ee-gcc (hard-float, single-float, N32), que Rust
    llama, y una que llama a Rust en sentido contrario. Mas el banco en C. */
 #include <stdio.h>

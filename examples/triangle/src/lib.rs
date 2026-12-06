@@ -1,4 +1,4 @@
-//! Fases 3+4: triangulo gouraud a 60 Hz que responde al mando.
+//! Triangulo gouraud a 60 Hz que responde al mando.
 //! Stick izquierdo: mover. CROSS: ciclar los colores de los vertices.
 //! Sin mando conectado, oscila solo (matematica entera, sin floats).
 

@@ -1,7 +1,7 @@
 //! GIF packets en modo PACKED A+D: cada qword es (valor de 64 bits,
 //! direccion de registro). Es la forma mas simple y general de programar
 //! el GS; las formas empaquetadas por tipo llegan cuando el volumen de
-//! vertices lo pida (fase 5).
+//! vertices lo pida.
 //!
 //! Invariantes que este tipo garantiza y un packet a mano no:
 //! - el buffer esta alineado a 128 bits (obligatorio para el DMA);

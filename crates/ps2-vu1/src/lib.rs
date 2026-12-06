@@ -1,4 +1,4 @@
-//! VU1 desde Rust (tarea 7.4): microcodigo ensamblado en tiempo de
+//! VU1 desde Rust: microcodigo ensamblado en tiempo de
 //! compilacion (`asm`) y la carga/ejecucion minima desde la EE.
 //!
 //! Sin DMA: la micromemoria (0x11008000) y la memoria de datos (0x1100C000)

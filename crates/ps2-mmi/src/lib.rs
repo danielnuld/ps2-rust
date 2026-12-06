@@ -1,4 +1,4 @@
-//! SIMD MMI del R5900 (128 bits enteros) desde Rust seguro (tarea 7.2).
+//! SIMD MMI del R5900 (128 bits enteros) desde Rust seguro.
 //!
 //! Los registros de proposito general de la EE miden 128 bits; LLVM solo ve
 //! los 64 bajos, asi que un valor de 128 bits no puede vivir en una variable

@@ -1,4 +1,4 @@
-/* Lado C del banco VU0 (tarea 7.3): transformar vectores por una matriz 4x4
+/* Lado C del banco VU0: transformar vectores por una matriz 4x4
    con la FPU (ee-gcc -O2, hard-float), la referencia de un port directo. */
 #include <stdio.h>
 

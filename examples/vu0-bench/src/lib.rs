@@ -1,4 +1,4 @@
-//! Tarea 7.3: banco VU0 en modo macro. Transformar 1024 vectores por una
+//! Banco VU0 en modo macro. Transformar 1024 vectores por una
 //! matriz 4x4: C con la FPU (ee-gcc), Rust escalar (f32 por software) y
 //! Rust con `ps2-vu0`. VU0 redondea distinto que la FPU: se compara con
 //! tolerancia relativa.

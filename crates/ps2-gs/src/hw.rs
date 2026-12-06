@@ -9,7 +9,7 @@
 //!   de este modulo, jamas del llamante (spec gs-rendering).
 //! - Los busy-waits llevan el cuerpo engordado por encima de 6
 //!   instrucciones: compilamos como mips3 generico, sin el workaround de la
-//!   errata de bucles cortos del R5900 (design.md, Decision 4). Un `while`
+//!   errata de bucles cortos del R5900. Un `while`
 //!   ajustado aqui podria colgarse en consola real y verse bien en PCSX2.
 
 use crate::gif::Qword;

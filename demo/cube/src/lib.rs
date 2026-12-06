@@ -1,4 +1,4 @@
-//! demo/cube — el entregable de la fase 5: cubo texturizado girando a 60 Hz,
+//! demo/cube — cubo texturizado girando a 60 Hz,
 //! matematica Q16.16, GIF packets tipados, pad. Cero floats, cero unsafe,
 //! cero C de dibujado.
 //!

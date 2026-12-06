@@ -1,4 +1,4 @@
-//! VU0 en modo macro (COP2) desde Rust seguro (tarea 7.3): matematica de
+//! VU0 en modo macro (COP2) desde Rust seguro: matematica de
 //! 4 floats por instruccion para camara y fisica.
 //!
 //! Como en `ps2-mmi`, cada kernel es un `asm!` completo: los registros VF

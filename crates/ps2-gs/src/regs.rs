@@ -43,7 +43,7 @@ pub const PRIM_TEXTURED: u64 = 1 << 4;
 pub const PRIM_UV: u64 = 1 << 8;
 
 pub const fn rgbaq(r: u8, g: u8, b: u8, a: u8) -> u64 {
-    // Q = 1.0f como patron de bits; solo importa para STQ (texturas, fase 5).
+    // Q = 1.0f como patron de bits; solo importa para STQ (texturas).
     (r as u64) | (g as u64) << 8 | (b as u64) << 16 | (a as u64) << 24 | 0x3F80_0000 << 32
 }
 
@@ -57,7 +57,7 @@ pub const fn frame1(fbp: u64, fbw: u64, psm: u64) -> u64 {
     fbp | fbw << 16 | psm << 24
 }
 
-/// Z-buffer enmascarado (ZMSK=1): la fase 3 no usa Z, pero el registro debe
+/// Z-buffer enmascarado (ZMSK=1): el pipeline 2D no usa Z, pero el registro debe
 /// apuntar a VRAM valida aunque nunca se escriba.
 pub const fn zbuf1_masked(zbp: u64) -> u64 {
     zbp | 1 << 32

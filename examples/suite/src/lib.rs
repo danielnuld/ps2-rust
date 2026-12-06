@@ -1,10 +1,10 @@
-//! Todas las pruebas de las fases 0-5 en un solo ELF, para lanzarlo una vez
+//! Todas las pruebas basicas en un solo ELF, para lanzarlo una vez
 //! (desde NULD, uLaunchELF...) en consola real o en PCSX2.
 //!
-//! 1. Texto: hola + heap (Vec de 1 MiB verificado)        fases 0, 1, 2
-//! 2. Triangulo gouraud con pad (stick mueve, X colores)  fases 3, 4
-//! 3. Cubo texturizado, barra de 60 Hz abajo              fase 5 (+6.2)
-//! 4. Panic deliberado: debe verse mensaje y archivo:linea  fase 1
+//! 1. Texto: hola + heap (Vec de 1 MiB verificado)
+//! 2. Triangulo gouraud con pad (stick mueve, X colores)
+//! 3. Cubo texturizado, barra de 60 Hz abajo
+//! 4. Panic deliberado: debe verse mensaje y archivo:linea
 //!
 //! START pasa a la siguiente; sin mando, cada etapa avanza sola a los 20 s.
 
@@ -40,7 +40,7 @@ fn etapa() -> impl FnMut(&State) -> bool {
 #[no_mangle]
 pub extern "C" fn rust_main() {
     ps2_rt::debug::init_screen();
-    println!("\n\n  ps2-rust: suite de pruebas (fases 0-5)");
+    println!("\n\n  ps2-rust: suite de pruebas");
     println!("  --------------------------------------\n");
     println!("  [0] hola desde Rust; sum(x*x, 1..=10) = {}", (1..=10u32).map(|x| x * x).sum::<u32>());
 

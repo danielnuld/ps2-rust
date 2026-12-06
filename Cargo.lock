@@ -87,6 +87,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "pong"
+version = "0.1.0"
+dependencies = [
+ "ps2-gs",
+ "ps2-pad",
+ "ps2-rt",
+]
+
+[[package]]
 name = "proc-macro2"
 version = "1.0.106"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -192,6 +201,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bf41e0cfaf7226dca15e8197172c295a782857fcb97fad1808a166870dee75a3"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "snake"
+version = "0.1.0"
+dependencies = [
+ "ps2-gs",
+ "ps2-pad",
+ "ps2-rt",
 ]
 
 [[package]]

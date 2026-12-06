@@ -1,4 +1,4 @@
-//! Tarea 7.5: el eco SIF. Carga `iop/echo` (IRX escrito en Rust, R3000A) en
+//! El eco SIF. Carga `iop/echo` (IRX escrito en Rust, R3000A) en
 //! el IOP, le manda 256 bytes por RPC y comprueba la respuesta: los bytes
 //! invertidos y la suma FNV-1a calculada en el IOP, igual a la de la EE.
 

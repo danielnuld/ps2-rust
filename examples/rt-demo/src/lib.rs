@@ -1,4 +1,4 @@
-//! Verifica la fase 1: heap funcional (Vec de 1 MiB integro) y panic
+//! Verifica el runtime: heap funcional (Vec de 1 MiB integro) y panic
 //! visible en pantalla con mensaje formateado y ubicacion.
 
 #![no_std]
@@ -19,7 +19,7 @@ pub extern "C" fn rust_main() {
     ps2_rt::debug::init_screen();
     println!();
     println!();
-    println!("  ps2-rt, fase 1");
+    println!("  ps2-rt");
     println!("  --------------");
     println!();
 

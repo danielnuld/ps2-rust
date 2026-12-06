@@ -1,4 +1,4 @@
-//! Politica de floats (design.md, Decision 3): el target de Rust debe
+//! Politica de floats: el target de Rust debe
 //! coincidir en ABI de floats con ps2sdk, y el demo del cubo sigue siendo
 //! punto fijo por especificacion.
 
@@ -19,7 +19,7 @@ fn has_word(s: &str, w: &str) -> bool {
     })
 }
 
-/// Desde la tarea 6.3 Rust compila hard-float, single-float, N32: la misma
+/// Rust compila hard-float, single-float, N32: la misma
 /// ABI que ee-gcc (verificado en `examples/float-abi`), asi que los floats
 /// pueden cruzar el FFI. Si alguien vuelve a poner `+soft-float`, un `f32`
 /// cruzando la frontera se corromperia en silencio: este test lo impide.
@@ -31,7 +31,7 @@ fn target_hard_float_como_ps2sdk() {
     .unwrap();
     assert!(
         !spec.contains("soft-float"),
-        "ee.json con soft-float: la ABI de floats dejaria de coincidir con ps2sdk (design.md, Decision 3)"
+        "ee.json con soft-float: la ABI de floats dejaria de coincidir con ps2sdk"
     );
     assert!(spec.contains("\"llvm-abiname\": \"n32\""), "ee.json debe usar N32, como ee-gcc");
 }

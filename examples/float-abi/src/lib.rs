@@ -1,4 +1,4 @@
-//! Tarea 6.3 / 7.1: floats por hardware. Verifica que f32/f64 cruzan el FFI
+//! Floats por hardware. Verifica que f32/f64 cruzan el FFI
 //! con ps2sdk en ambos sentidos (Rust hard-float contra ee-gcc) y mide la
 //! misma cuenta en C, en Rust normal (rutinas soft de LLVM) y con `ps2-fpu`.
 

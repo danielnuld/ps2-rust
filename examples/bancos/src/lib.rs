@@ -1,4 +1,4 @@
-//! Las pruebas de las tareas 6.3 y 7.1-7.5 en un solo ELF, para la consola:
+//! Los bancos de FPU, MMI, VU0, VU1 e IOP en un solo ELF, para la consola:
 //! floats por hardware, MMI, VU0, VU1 e IOP. Cada una ocupa la pantalla
 //! unos segundos; al final, el resumen. Sin mando: todo avanza solo.
 //! El eco del IOP va ultimo porque reinicia el IOP.

@@ -1,4 +1,4 @@
-/* Lado EE del eco SIF (tarea 7.5): reiniciar el IOP, cargar el IRX desde
+/* Lado EE del eco SIF: reiniciar el IOP, cargar el IRX desde
    memoria y llamarlo por RPC. Fontaneria de ps2sdk en C; la prueba, en Rust. */
 #include <kernel.h>
 #include <loadfile.h>

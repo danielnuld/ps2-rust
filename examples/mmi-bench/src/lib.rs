@@ -1,4 +1,4 @@
-//! Tarea 7.2: banco MMI. Media con redondeo de dos bloques de 16x16 (la
+//! Banco MMI. Media con redondeo de dos bloques de 16x16 (la
 //! compensacion de movimiento bidireccional de MPEG): C escalar (ee-gcc),
 //! Rust escalar, y Rust con `ps2-mmi`. Verifica que los tres coinciden.
 

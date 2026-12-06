@@ -1,5 +1,5 @@
 //! Ensamblador de microcodigo VU en Rust, evaluado en tiempo de compilacion
-//! (tarea 7.4): sustituye a `dvp-as`.
+//! que sustituye a `dvp-as`.
 //!
 //! Un programa es una lista de `Op`: pares (upper, lower), etiquetas y saltos
 //! a etiqueta. `assemble` resuelve las etiquetas en dos pasadas dentro de una

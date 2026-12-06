@@ -1,4 +1,4 @@
-//! Tarea 7.4: microcodigo VU1 ensamblado en tiempo de compilacion por
+//! Microcodigo VU1 ensamblado en tiempo de compilacion por
 //! `ps2_vu1::asm` (sin dvp-as). El programa transforma N vectores por una
 //! matriz 4x4 dentro del VU1; el resultado se compara con el mismo calculo
 //! en VU0 (`ps2_vu0::transform`) y se mide cuanto tarda el VU1.

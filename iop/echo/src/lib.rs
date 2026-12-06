@@ -1,4 +1,4 @@
-//! Primer modulo IOP en Rust (tarea 7.5): el "eco SIF". El shim C
+//! Primer modulo IOP en Rust: el "eco SIF". El shim C
 //! (`main.c`) registra un servidor RPC de SIF; cada llamada de la EE llega
 //! aqui con el buffer: se invierte en el sitio y se devuelve su suma de
 //! comprobacion (FNV-1a de los bytes recibidos).

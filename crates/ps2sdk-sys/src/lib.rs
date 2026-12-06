@@ -2,7 +2,7 @@
 //! contenedor ps2dev y commiteados (no editar a mano; ver bindings/VERSION).
 //!
 //! Cada modulo es una feature: los crates declaran que superficie del SDK
-//! tocan. Floats: Rust compila hard-float con la ABI de ee-gcc (tarea 6.3),
+//! tocan. Floats: Rust compila hard-float con la ABI de ee-gcc,
 //! asi que `f32`/`f64` pueden cruzar el FFI; `xtask/tests/float_policy.rs`
 //! impide volver a soft-float.
 //!
