@@ -1,58 +1,59 @@
 # ps2-rust
 
-Rust en la PlayStation 2: programas `no_std` para la Emotion Engine (R5900)
-que se enlazan con ps2sdk y corren en consola real y en PCSX2.
+Rust on the PlayStation 2: `no_std` programs for the Emotion Engine (R5900)
+that link against ps2sdk and run on real hardware and in PCSX2.
 
-- `ps2-rt` — runtime: allocator, panic visible en pantalla, `println!`, `f32` por la FPU.
-- `ps2sdk-sys` — bindings de ps2sdk (generados y commiteados).
-- `ps2-gs` — GS en crudo: GIF packets tipados, doble buffer, texturas.
-- `ps2-pad` — mando DualShock (botones y sticks).
-- `ps2-fpu`, `ps2-mmi`, `ps2-vu0`, `ps2-vu1` — FPU, SIMD de 128 bits, VU0 en modo
-  macro y microcódigo VU1 ensamblado en `const fn`.
-- `iop/echo` — un módulo IRX del IOP (R3000A) escrito en Rust.
+- `ps2-rt` — runtime: allocator, on-screen panics, `println!`, `f32` on the FPU.
+- `ps2sdk-sys` — ps2sdk bindings (generated and committed).
+- `ps2-gs` — raw GS access: typed GIF packets, double buffering, textures.
+- `ps2-pad` — DualShock controller (buttons and sticks).
+- `ps2-fpu`, `ps2-mmi`, `ps2-vu0`, `ps2-vu1` — FPU, 128-bit SIMD, VU0 macro mode
+  and VU1 microcode assembled in `const fn`.
+- `iop/echo` — an IOP (R3000A) IRX module written in Rust.
 
-## Probar sin compilar
+## Try it without building
 
-En [Releases](../../releases) están los ELF listos. Ábrelos en PCSX2 o cópialos a
-un USB y lánzalos en la consola con uLaunchELF (o el lanzador que uses).
+Prebuilt ELFs are in [Releases](../../releases). Open them in PCSX2, or copy
+them to a USB stick and launch them on the console with uLaunchELF (or your
+launcher of choice).
 
-## Requisitos para compilar
+## Build requirements
 
-- Rust vía `rustup`. El `rust-toolchain.toml` instala solo el nightly y `rust-src`.
-- Un toolchain ps2dev para el enlazado, de una de estas formas:
-  - **Docker** con la imagen `ps2dev/ps2dev` (se descarga sola), o
-  - **WSL** con ps2dev instalado en `/usr/local/ps2dev`. Se usa automáticamente
-    si existe; útil en Windows cuando el repo está en una unidad que Docker
-    Desktop no monta.
+- Rust via `rustup`. `rust-toolchain.toml` installs the nightly and `rust-src` for you.
+- A ps2dev toolchain for linking, either:
+  - **Docker** with the `ps2dev/ps2dev` image (pulled automatically), or
+  - **WSL** with ps2dev installed at `/usr/local/ps2dev`. Used automatically
+    when present; handy on Windows when the repo lives on a drive Docker
+    Desktop doesn't mount.
 
-  `PS2_RUNNER=docker` o `PS2_RUNNER=wsl` fuerzan uno.
+  `PS2_RUNNER=docker` or `PS2_RUNNER=wsl` forces one.
 
-## Compilar
+## Building
 
     cargo xtask build examples/pong --strip
 
-Compila la staticlib de Rust en el host (target `ee.json`, build-std) y enlaza
-el ELF con `ee-gcc`. Salida: `target/ps2/pong.elf` y `target/ps2/pong_stripped.elf`.
+Builds the Rust staticlib on the host (target `ee.json`, build-std) and links
+the ELF with `ee-gcc`. Output: `target/ps2/pong.elf` and `target/ps2/pong_stripped.elf`.
 
-## Ejemplos
+## Examples
 
-| Ruta | Qué hace |
+| Path | What it does |
 |---|---|
-| `examples/pong` | Pong contra la CPU. Física en `f32` (FPU), sprites del GS. |
-| `examples/snake` | Snake. Cuerpo en `VecDeque` (heap), comida aleatoria. |
-| `demo/cube` | Cubo texturizado girando a 60 Hz. |
-| `examples/triangle` | Triángulo gouraud movido con el stick. |
-| `examples/hello` | Hola mundo en pantalla. |
-| `examples/suite` | Texto + heap, triángulo, cubo y panic en un ELF (START avanza). |
-| `examples/bancos` | Bancos de FPU, MMI, VU0, VU1 y eco SIF con el IOP. |
+| `examples/pong` | Pong against the CPU. `f32` physics (FPU), GS sprites. |
+| `examples/snake` | Snake. Body in a `VecDeque` (heap), random food. |
+| `demo/cube` | Textured cube spinning at 60 Hz. |
+| `examples/triangle` | Gouraud triangle moved with the stick. |
+| `examples/hello` | Hello world on screen. |
+| `examples/suite` | Text + heap, triangle, cube and panic in one ELF (START advances). |
+| `examples/bancos` | FPU, MMI, VU0, VU1 benchmarks and a SIF echo with the IOP. |
 
-Los juegos van con cruceta o stick izquierdo; START reinicia. Sin mando
-conectado juegan solos.
+The games use the D-pad or left stick; START restarts. With no controller
+plugged in, they play themselves.
 
-## Un programa propio
+## Your own program
 
-Copia `examples/hello` y ajusta. Cada paquete es una `staticlib` con un
-`main.c` mínimo (el crt0 de ps2sdk llama a `main`, que salta a `rust_main`):
+Copy `examples/hello` and adapt it. Each package is a `staticlib` with a tiny
+`main.c` (ps2sdk's crt0 calls `main`, which jumps to `rust_main`):
 
 ```rust
 #![no_std]
@@ -61,21 +62,26 @@ use ps2_rt::println;
 #[no_mangle]
 pub extern "C" fn rust_main() {
     ps2_rt::debug::init_screen();
-    println!("hola desde Rust");
+    println!("hello from Rust");
     loop {}
 }
 ```
 
-Las librerías de ps2sdk a enlazar se declaran en el `Cargo.toml`:
+The ps2sdk libraries to link are declared in `Cargo.toml`:
 
     [package.metadata.ps2]
     libs = ["pad", "debug"]
 
-Añade el paquete a `members` del `Cargo.toml` raíz.
+Then add the package to `members` in the root `Cargo.toml`.
 
-## Notas
+## Notes
 
-- Floats: Rust compila hard-float con la misma ABI que `ee-gcc`, y `ps2-rt`
-  redirige la aritmética `f32` a la FPU del R5900 (que no es IEEE: sin NaN,
-  infinitos ni denormales). Lo verifica `cargo test --package xtask`.
-- Los bindings sólo hay que regenerarlos si cambia ps2sdk: `cargo xtask bindgen`.
+- Floats: Rust is compiled hard-float with the same ABI as `ee-gcc`, and
+  `ps2-rt` routes `f32` arithmetic to the R5900 FPU (which isn't IEEE: no NaN,
+  infinities or denormals). Checked by `cargo test --package xtask`.
+- Code comments are in Spanish.
+- Bindings only need regenerating if ps2sdk changes: `cargo xtask bindgen`.
+
+## License
+
+[MIT](LICENSE)
