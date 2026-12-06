@@ -82,7 +82,11 @@ fn load_package(root: &Path, arg: &str) -> Result<Package> {
     let strings = |key: &str| -> Vec<String> {
         meta.and_then(|p| p.get(key))
             .and_then(|v| v.as_array())
-            .map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(String::from))
+                    .collect()
+            })
             .unwrap_or_default()
     };
     let libs = strings("libs");
@@ -91,10 +95,21 @@ fn load_package(root: &Path, arg: &str) -> Result<Package> {
     if c.is_empty() {
         c.push("main.c".into());
     }
-    let iop = meta.and_then(|p| p.get("iop")).and_then(|v| v.as_bool()).unwrap_or(false);
+    let iop = meta
+        .and_then(|p| p.get("iop"))
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
 
     let lib = name.replace('-', "_");
-    Ok(Package { name, lib, rel, libs, iop, irx, c })
+    Ok(Package {
+        name,
+        lib,
+        rel,
+        libs,
+        iop,
+        irx,
+        c,
+    })
 }
 
 fn cmd_build(args: &[String]) -> Result<()> {
@@ -143,7 +158,10 @@ fn cmd_build(args: &[String]) -> Result<()> {
         lib = pkg.lib,
     );
     toolchain_sh(&root, &script)?;
-    let elf = root.join("target").join("ps2").join(format!("{}.elf", pkg.name));
+    let elf = root
+        .join("target")
+        .join("ps2")
+        .join(format!("{}.elf", pkg.name));
     let n = r5900_fpu_fixup(&elf)?;
     if n > 0 {
         println!("[r5900] {n} comparaciones de FPU unordered reescritas a ordenadas");
@@ -158,12 +176,23 @@ fn cmd_build(args: &[String]) -> Result<()> {
 
 /// `cargo rustc --crate-type staticlib` del paquete para el target dado.
 fn cargo_staticlib(root: &Path, pkg: &Package, target: &str, std: &str) -> Result<()> {
-    println!("[rust] cargo rustc -p {} (target {target}, build-std={std})", pkg.name);
+    println!(
+        "[rust] cargo rustc -p {} (target {target}, build-std={std})",
+        pkg.name
+    );
     let status = Command::new("cargo")
         .current_dir(root)
         // `rustc --crate-type staticlib`: los paquetes que otros reusan (triangle,
         // cube) son rlib en su Cargo.toml; un crate-type mixto apagaria el LTO.
-        .args(["rustc", "--release", "--package", &pkg.name, "--crate-type", "staticlib", "--target"])
+        .args([
+            "rustc",
+            "--release",
+            "--package",
+            &pkg.name,
+            "--crate-type",
+            "staticlib",
+            "--target",
+        ])
         .arg(root.join(target))
         .arg(format!("-Zbuild-std={std}"))
         .arg("-Zjson-target-spec")
@@ -220,7 +249,11 @@ fn r5900_fpu_fixup(elf: &Path) -> Result<usize> {
         return Err(format!(
             "{}: instrucciones de FPU que el R5900 no tiene: {}",
             elf.display(),
-            malas.iter().map(|(a, w)| format!("{a:#x}: {w:#010x}")).collect::<Vec<_>>().join(", ")
+            malas
+                .iter()
+                .map(|(a, w)| format!("{a:#x}: {w:#010x}"))
+                .collect::<Vec<_>>()
+                .join(", ")
         ));
     }
     if n > 0 {
@@ -231,8 +264,8 @@ fn r5900_fpu_fixup(elf: &Path) -> Result<usize> {
 
 /// Repertorio COP1 del R5900 en formato S (funct), segun el manual de la EE.
 const R5900_COP1_S: &[u32] = &[
-    0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x16, 0x18, 0x19, 0x1A, 0x1C, 0x1D, 0x1E,
-    0x1F, 0x24, 0x28, 0x29, 0x30, 0x32, 0x34, 0x36,
+    0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x16, 0x18, 0x19, 0x1A, 0x1C, 0x1D, 0x1E, 0x1F,
+    0x24, 0x28, 0x29, 0x30, 0x32, 0x34, 0x36,
 ];
 
 /// Recorre las secciones ejecutables de un ELF32 little-endian. Devuelve
@@ -309,7 +342,9 @@ mod tests {
     fn reescribe_unordered_y_rechaza_lo_demas() {
         // c.ult.s $f1,$f2 (visto en <&f32 as Debug>::fmt), c.ule.s, c.un.s,
         // c.lt.s (ya valida), add.s (valida) y un addiu (no COP1).
-        let mut img = elf(&[0x46020835, 0x46020837, 0x46020831, 0x46020834, 0x46020800, 0x24050001]);
+        let mut img = elf(&[
+            0x46020835, 0x46020837, 0x46020831, 0x46020834, 0x46020800, 0x24050001,
+        ]);
         let (n, malas) = fixup_cop1(&mut img).unwrap();
         assert_eq!(n, 3);
         assert!(malas.is_empty());
@@ -366,12 +401,37 @@ fn strip_elf(root: &Path, name: &str) -> Result<()> {
 const BG_MODULES: &[(&str, &[&str])] = &[
     ("kernel", &["--allowlist-file", ".*/kernel\\.h"]),
     ("debug", &["--allowlist-function", "(init_scr|scr_.*)"]),
-    ("dma", &["--allowlist-function", "dma_.*", "--allowlist-var", "DMA_.*"]),
-    ("pad", &["--allowlist-function", "pad.*", "--allowlist-var", "PAD_.*"]),
+    (
+        "dma",
+        &[
+            "--allowlist-function",
+            "dma_.*",
+            "--allowlist-var",
+            "DMA_.*",
+        ],
+    ),
+    (
+        "pad",
+        &["--allowlist-function", "pad.*", "--allowlist-var", "PAD_.*"],
+    ),
     // Ojo: los nombres reales de sifrpc son sceSif*; los Sif* de loadfile.h
     // son funciones, pero SifInitRpc & cia son macros sobre sceSif*.
-    ("sif", &["--allowlist-function", "(Sif|sceSif).*", "--allowlist-var", "SIF_.*"]),
-    ("libc", &["--allowlist-function", "(malloc|calloc|realloc|free|memalign)"]),
+    (
+        "sif",
+        &[
+            "--allowlist-function",
+            "(Sif|sceSif).*",
+            "--allowlist-var",
+            "SIF_.*",
+        ],
+    ),
+    (
+        "libc",
+        &[
+            "--allowlist-function",
+            "(malloc|calloc|realloc|free|memalign)",
+        ],
+    ),
 ];
 
 fn cmd_bindgen() -> Result<()> {
@@ -446,7 +506,9 @@ fn docker_sh(root: &Path, script: &str) -> Result<()> {
         // Inofensivo aqui (no hay shell MSYS entre medias), pero deja el
         // comando a prueba de copy-paste hacia Git Bash.
         .env("MSYS_NO_PATHCONV", "1")
-        .args(["run", "--rm", "-v", &mount, "-w", "/src", IMAGE, "sh", "-c", &script])
+        .args([
+            "run", "--rm", "-v", &mount, "-w", "/src", IMAGE, "sh", "-c", &script,
+        ])
         .status()
         .map_err(|e| format!("no puedo lanzar docker: {e}"))?;
     if !status.success() {

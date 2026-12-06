@@ -29,7 +29,8 @@ fn vpu_stat() -> u32 {
 
 /// FBRST (vi28): bit 1 = reset del VU0 (y bit 0 = force break).
 fn vu0_reset() {
-    unsafe { asm!(".word 0x48C8E000", in("$8") 0x3u32, options(nomem, nostack)) }; // ctc2 $8, $vi28
+    unsafe { asm!(".word 0x48C8E000", in("$8") 0x3u32, options(nomem, nostack)) };
+    // ctc2 $8, $vi28
 }
 
 #[no_mangle]
@@ -87,7 +88,14 @@ pub extern "C" fn rust_main() {
 
     println!("  [4] C con FPU, {} vectores...", N);
     let t = cycles();
-    unsafe { c_transform(m.0.as_ptr().cast(), src.as_ptr().cast(), d.as_mut_ptr().cast(), N as u32) };
+    unsafe {
+        c_transform(
+            m.0.as_ptr().cast(),
+            src.as_ptr().cast(),
+            d.as_mut_ptr().cast(),
+            N as u32,
+        )
+    };
     println!("      {} ciclos", cycles().wrapping_sub(t));
 
     println!("  [5] Rust f32, {} vectores...", N);

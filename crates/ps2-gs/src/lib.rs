@@ -134,7 +134,10 @@ impl Gs {
         assert_eq!(data.len(), w as usize * h as usize, "tamano no cuadra");
         assert_eq!(data.len() % 4, 0, "la transferencia va en qwords");
         let img_qw = data.len() / 4;
-        assert!(img_qw < 0x8000, "una sola transferencia IMAGE: max 32k qwords");
+        assert!(
+            img_qw < 0x8000,
+            "una sola transferencia IMAGE: max 32k qwords"
+        );
 
         let mut buf: Vec<Qword> = Vec::with_capacity(2 + 4 + img_qw);
         // Setup del blit: tag A+D con los 4 registros de transferencia.
@@ -144,7 +147,10 @@ impl Gs {
             regs::Reg::BitBltBuf as u64,
         ]));
         buf.push(Qword([0, regs::Reg::TrxPos as u64]));
-        buf.push(Qword([regs::trxreg(w as u64, h as u64), regs::Reg::TrxReg as u64]));
+        buf.push(Qword([
+            regs::trxreg(w as u64, h as u64),
+            regs::Reg::TrxReg as u64,
+        ]));
         buf.push(Qword([0, regs::Reg::TrxDir as u64]));
         // Tag IMAGE (FLG=2) + los pixeles tal cual.
         buf.push(Qword([img_qw as u64 | 1 << 15 | 2 << 58, 0]));

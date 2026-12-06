@@ -14,9 +14,7 @@ mod fx;
 mod sin_table;
 
 use fx::{mul, Fx, Vec3, ONE};
-use ps2_gs::regs::{
-    self, Reg, PRIM_GOURAUD, PRIM_SPRITE, PRIM_TEXTURED, PRIM_TRISTRIP, PRIM_UV,
-};
+use ps2_gs::regs::{self, Reg, PRIM_GOURAUD, PRIM_SPRITE, PRIM_TEXTURED, PRIM_TRISTRIP, PRIM_UV};
 use ps2_gs::{GifPacket, Gs, HEIGHT, WIDTH};
 use ps2_pad::{Pad, State};
 use ps2_rt as _; // panic handler + allocator + texto de arranque
@@ -54,12 +52,36 @@ struct Face {
 }
 
 const FACES: [Face; 6] = [
-    Face { corners: [0, 1, 3, 2], normal: Vec3::new(0, 0, -ONE), tint: (0xFF, 0xFF, 0xFF) },
-    Face { corners: [5, 4, 6, 7], normal: Vec3::new(0, 0, ONE), tint: (0xFF, 0xD0, 0x90) },
-    Face { corners: [4, 0, 7, 3], normal: Vec3::new(-ONE, 0, 0), tint: (0x90, 0xD0, 0xFF) },
-    Face { corners: [1, 5, 2, 6], normal: Vec3::new(ONE, 0, 0), tint: (0xFF, 0x90, 0x90) },
-    Face { corners: [4, 5, 0, 1], normal: Vec3::new(0, -ONE, 0), tint: (0x90, 0xFF, 0x90) },
-    Face { corners: [3, 2, 7, 6], normal: Vec3::new(0, ONE, 0), tint: (0xD0, 0x90, 0xFF) },
+    Face {
+        corners: [0, 1, 3, 2],
+        normal: Vec3::new(0, 0, -ONE),
+        tint: (0xFF, 0xFF, 0xFF),
+    },
+    Face {
+        corners: [5, 4, 6, 7],
+        normal: Vec3::new(0, 0, ONE),
+        tint: (0xFF, 0xD0, 0x90),
+    },
+    Face {
+        corners: [4, 0, 7, 3],
+        normal: Vec3::new(-ONE, 0, 0),
+        tint: (0x90, 0xD0, 0xFF),
+    },
+    Face {
+        corners: [1, 5, 2, 6],
+        normal: Vec3::new(ONE, 0, 0),
+        tint: (0xFF, 0x90, 0x90),
+    },
+    Face {
+        corners: [4, 5, 0, 1],
+        normal: Vec3::new(0, -ONE, 0),
+        tint: (0x90, 0xFF, 0x90),
+    },
+    Face {
+        corners: [3, 2, 7, 6],
+        normal: Vec3::new(0, ONE, 0),
+        tint: (0xD0, 0x90, 0xFF),
+    },
 ];
 
 /// Damero 8x8 con rejilla, generado en runtime: sin pipeline de assets.
@@ -158,8 +180,8 @@ pub fn run(gs: &mut Gs, pad: &mut Pad, mut seguir: impl FnMut(&State) -> bool) {
             let (ax_, ay_) = screen[a];
             let (bx, by) = screen[b];
             let (cx, cy) = screen[c];
-            let cross = (bx - ax_) as i64 * (cy - ay_) as i64
-                - (by - ay_) as i64 * (cx - ax_) as i64;
+            let cross =
+                (bx - ax_) as i64 * (cy - ay_) as i64 - (by - ay_) as i64 * (cx - ax_) as i64;
             if cross <= 0 {
                 continue;
             }
@@ -186,7 +208,12 @@ pub fn run(gs: &mut Gs, pad: &mut Pad, mut seguir: impl FnMut(&State) -> bool) {
                 Reg::Prim,
                 PRIM_TRISTRIP | PRIM_GOURAUD | PRIM_TEXTURED | PRIM_UV,
             );
-            let uvs = [(0u16, 0u16), (TEX_SIZE - 1, 0), (0, TEX_SIZE - 1), (TEX_SIZE - 1, TEX_SIZE - 1)];
+            let uvs = [
+                (0u16, 0u16),
+                (TEX_SIZE - 1, 0),
+                (0, TEX_SIZE - 1),
+                (TEX_SIZE - 1, TEX_SIZE - 1),
+            ];
             for (idx, &(u, v)) in [a, b, c, d].iter().zip(&uvs) {
                 let (sx, sy) = screen[*idx];
                 pkt.ad(Reg::RgbaQ, rgba);

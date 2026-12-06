@@ -47,7 +47,11 @@ pub fn run(gs: &mut Gs, pad: &mut Pad, mut seguir: impl FnMut(&State) -> bool) {
         }
 
         // Sin input nunca visto (o mando ausente): vaiven de cortesia.
-        let osc = if x == 0 && y == 0 { (t % 160 - 80).abs() - 40 } else { 0 };
+        let osc = if x == 0 && y == 0 {
+            (t % 160 - 80).abs() - 40
+        } else {
+            0
+        };
 
         // Que el triangulo no se salga del scissor.
         x = x.clamp(-280, 280);

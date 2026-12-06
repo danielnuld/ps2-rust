@@ -61,7 +61,11 @@ pub extern "C" fn rust_main() {
 /// Corre la prueba, la imprime y devuelve si paso.
 pub fn run() -> bool {
     println!("\n\n  ps2-rust: VU1 (7.4), microcodigo ensamblado por rustc\n");
-    println!("  programa: {} instrucciones, palabra 0 = {:#018x}", PROG.len(), PROG[0]);
+    println!(
+        "  programa: {} instrucciones, palabra 0 = {:#018x}",
+        PROG.len(),
+        PROG[0]
+    );
 
     let mat = Mat4([
         Vec4([0.8, 0.6, 0.0, 0.0]),
@@ -91,7 +95,14 @@ pub fn run() -> bool {
     ps2_vu1::read_data(DST, &mut raw);
     let vu1: Vec<Vec4> = raw
         .chunks_exact(4)
-        .map(|c| Vec4([f32::from_bits(c[0]), f32::from_bits(c[1]), f32::from_bits(c[2]), f32::from_bits(c[3])]))
+        .map(|c| {
+            Vec4([
+                f32::from_bits(c[0]),
+                f32::from_bits(c[1]),
+                f32::from_bits(c[2]),
+                f32::from_bits(c[3]),
+            ])
+        })
         .collect();
 
     let mut vu0 = vec![Vec4::default(); N];
@@ -99,10 +110,18 @@ pub fn run() -> bool {
 
     // VU0 y VU1 son el mismo FMAC: deben coincidir bit a bit.
     let distintos = vu0.iter().zip(&vu1).filter(|(a, b)| a != b).count();
-    println!("  VU1: {} vectores en {} ciclos de EE ({} por vector)", N, dt, dt / N as u32);
+    println!(
+        "  VU1: {} vectores en {} ciclos de EE ({} por vector)",
+        N,
+        dt,
+        dt / N as u32
+    );
     println!("  muestra [7]: VU0 {:?}", vu0[7].0);
     println!("               VU1 {:?}", vu1[7].0);
     println!("  distintos de VU0: {}", distintos);
-    println!("\n  RESULTADO: {}", if distintos == 0 { "TODO OK" } else { "FALLA" });
+    println!(
+        "\n  RESULTADO: {}",
+        if distintos == 0 { "TODO OK" } else { "FALLA" }
+    );
     distintos == 0
 }

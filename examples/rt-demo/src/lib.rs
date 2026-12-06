@@ -29,9 +29,14 @@ pub extern "C" fn rust_main() {
     }
     println!("  Vec de 1 MiB en {:p}, {} elementos", v.as_ptr(), v.len());
 
-    let corruptos = (0..ELEMS as u32).filter(|&i| v[i as usize] != hash(i)).count();
+    let corruptos = (0..ELEMS as u32)
+        .filter(|&i| v[i as usize] != hash(i))
+        .count();
     let suma = v.iter().fold(0u32, |a, &x| a.wrapping_add(x));
-    println!("  verificacion: {} corruptos, suma = {:#010x}", corruptos, suma);
+    println!(
+        "  verificacion: {} corruptos, suma = {:#010x}",
+        corruptos, suma
+    );
     assert_eq!(corruptos, 0);
 
     drop(v);

@@ -75,7 +75,10 @@ pub(crate) fn wait_vsync() {
                 break;
             }
             spins += 1;
-            assert!(spins < 100_000_000, "vsync que nunca llega: CSR.VSINT no sube");
+            assert!(
+                spins < 100_000_000,
+                "vsync que nunca llega: CSR.VSINT no sube"
+            );
         }
     }
 }

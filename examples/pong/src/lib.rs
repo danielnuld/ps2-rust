@@ -33,7 +33,15 @@ struct Juego {
 
 impl Juego {
     fn new() -> Self {
-        let mut j = Juego { p1: (H - PAD_H) / 2.0, p2: (H - PAD_H) / 2.0, bx: 0.0, by: 0.0, vx: 0.0, vy: 0.0, marcador: [0; 2] };
+        let mut j = Juego {
+            p1: (H - PAD_H) / 2.0,
+            p2: (H - PAD_H) / 2.0,
+            bx: 0.0,
+            by: 0.0,
+            vx: 0.0,
+            vy: 0.0,
+            marcador: [0; 2],
+        };
         j.saque(1.0);
         j
     }
@@ -141,14 +149,44 @@ pub extern "C" fn rust_main() {
         }
         // Marcador: un cuadro por punto, hacia fuera desde el centro.
         for i in 0..j.marcador[0] as i32 {
-            rect(WIDTH as i32 / 2 - 28 - i * 18, 16, 12, 12, (0x60, 0xc0, 0xff));
+            rect(
+                WIDTH as i32 / 2 - 28 - i * 18,
+                16,
+                12,
+                12,
+                (0x60, 0xc0, 0xff),
+            );
         }
         for i in 0..j.marcador[1] as i32 {
-            rect(WIDTH as i32 / 2 + 16 + i * 18, 16, 12, 12, (0xff, 0x90, 0x60));
+            rect(
+                WIDTH as i32 / 2 + 16 + i * 18,
+                16,
+                12,
+                12,
+                (0xff, 0x90, 0x60),
+            );
         }
-        rect(P1_X as i32, j.p1 as i32, PAD_W as i32, PAD_H as i32, (0x60, 0xc0, 0xff));
-        rect(P2_X as i32, j.p2 as i32, PAD_W as i32, PAD_H as i32, (0xff, 0x90, 0x60));
-        rect(j.bx as i32, j.by as i32, BALL as i32, BALL as i32, (0xff, 0xff, 0xff));
+        rect(
+            P1_X as i32,
+            j.p1 as i32,
+            PAD_W as i32,
+            PAD_H as i32,
+            (0x60, 0xc0, 0xff),
+        );
+        rect(
+            P2_X as i32,
+            j.p2 as i32,
+            PAD_W as i32,
+            PAD_H as i32,
+            (0xff, 0x90, 0x60),
+        );
+        rect(
+            j.bx as i32,
+            j.by as i32,
+            BALL as i32,
+            BALL as i32,
+            (0xff, 0xff, 0xff),
+        );
 
         gs.send(&mut pkt);
         gs.flip();

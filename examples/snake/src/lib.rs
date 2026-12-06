@@ -72,7 +72,13 @@ impl Juego {
     fn auto(&mut self) {
         let cab = self.cuerpo[0];
         let (dx, dy) = (self.comida.0 - cab.0, self.comida.1 - cab.1);
-        let preferidas = [(dx.signum(), 0), (0, dy.signum()), self.dir, (self.dir.1, self.dir.0), (-self.dir.1, -self.dir.0)];
+        let preferidas = [
+            (dx.signum(), 0),
+            (0, dy.signum()),
+            self.dir,
+            (self.dir.1, self.dir.0),
+            (-self.dir.1, -self.dir.0),
+        ];
         for d in preferidas {
             let sig = (cab.0 + d.0, cab.1 + d.1);
             if d != (0, 0) && (d.0 + self.dir.0, d.1 + self.dir.1) != (0, 0) && !self.choca(sig) {
@@ -158,19 +164,30 @@ pub extern "C" fn rust_main() {
         pkt.reset();
         pkt.ad(Reg::Frame1, gs.frame1_back());
         pkt.ad(Reg::Prim, PRIM_SPRITE);
-        let (r, g, b) = if muerto > 0 { (0x30, 0x08, 0x08) } else { (0x0c, 0x12, 0x0c) };
+        let (r, g, b) = if muerto > 0 {
+            (0x30, 0x08, 0x08)
+        } else {
+            (0x0c, 0x12, 0x0c)
+        };
         pkt.ad(Reg::RgbaQ, regs::rgbaq(r, g, b, 0x80));
         pkt.ad(Reg::Xyz2, gs.vertex(0, 0, 0));
         pkt.ad(Reg::Xyz2, gs.vertex(WIDTH as i32, HEIGHT as i32, 0));
         let mut celda = |(x, y): Pos, (r, g, b): (u8, u8, u8)| {
             pkt.ad(Reg::RgbaQ, regs::rgbaq(r, g, b, 0x80));
             pkt.ad(Reg::Xyz2, gs.vertex(x * CELDA + 1, y * CELDA + 1, 0));
-            pkt.ad(Reg::Xyz2, gs.vertex((x + 1) * CELDA - 1, (y + 1) * CELDA - 1, 0));
+            pkt.ad(
+                Reg::Xyz2,
+                gs.vertex((x + 1) * CELDA - 1, (y + 1) * CELDA - 1, 0),
+            );
         };
 
         celda(j.comida, (0xff, 0x50, 0x40));
         for (i, &p) in j.cuerpo.iter().enumerate() {
-            let c = if i == 0 { (0xc0, 0xff, 0x80) } else { (0x40, 0xb0, 0x40) };
+            let c = if i == 0 {
+                (0xc0, 0xff, 0x80)
+            } else {
+                (0x40, 0xb0, 0x40)
+            };
             celda(p, c);
         }
 
@@ -178,4 +195,3 @@ pub extern "C" fn rust_main() {
         gs.flip();
     }
 }
-

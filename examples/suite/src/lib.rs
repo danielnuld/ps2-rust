@@ -42,11 +42,20 @@ pub extern "C" fn rust_main() {
     ps2_rt::debug::init_screen();
     println!("\n\n  ps2-rust: suite de pruebas");
     println!("  --------------------------------------\n");
-    println!("  [0] hola desde Rust; sum(x*x, 1..=10) = {}", (1..=10u32).map(|x| x * x).sum::<u32>());
+    println!(
+        "  [0] hola desde Rust; sum(x*x, 1..=10) = {}",
+        (1..=10u32).map(|x| x * x).sum::<u32>()
+    );
 
     let v: Vec<u32> = (0..ELEMS as u32).map(hash).collect();
-    let corruptos = (0..ELEMS as u32).filter(|&i| v[i as usize] != hash(i)).count();
-    println!("  [1] heap: Vec de 1 MiB en {:p}, {} corruptos", v.as_ptr(), corruptos);
+    let corruptos = (0..ELEMS as u32)
+        .filter(|&i| v[i as usize] != hash(i))
+        .count();
+    println!(
+        "  [1] heap: Vec de 1 MiB en {:p}, {} corruptos",
+        v.as_ptr(),
+        corruptos
+    );
     drop(v);
 
     println!("  [4] pad: cargando SIO2MAN/PADMAN de rom0...");
@@ -62,5 +71,8 @@ pub extern "C" fn rust_main() {
     triangle::run(&mut gs, &mut pad, etapa());
     cube::run(&mut gs, &mut pad, etapa());
 
-    panic!("FIN DE LA SUITE (panic deliberado). Heap: {} corruptos", corruptos);
+    panic!(
+        "FIN DE LA SUITE (panic deliberado). Heap: {} corruptos",
+        corruptos
+    );
 }

@@ -48,7 +48,10 @@ pub extern "C" fn rust_main() {
 
 /// Corre la prueba, la imprime y devuelve si paso.
 pub fn run() -> bool {
-    println!("\n\n  ps2-rust: VU0 macro (7.3), matriz 4x4 x {} vectores\n", N);
+    println!(
+        "\n\n  ps2-rust: VU0 macro (7.3), matriz 4x4 x {} vectores\n",
+        N
+    );
 
     // Rotacion + escala + traslacion cualquiera, por columnas.
     let m = Mat4([
@@ -68,7 +71,12 @@ pub fn run() -> bool {
     let mut d_v = vec![Vec4::default(); N];
 
     let c = medir(|| unsafe {
-        c_transform(m.0.as_ptr().cast(), src.as_ptr().cast(), d_c.as_mut_ptr().cast(), N as u32);
+        c_transform(
+            m.0.as_ptr().cast(),
+            src.as_ptr().cast(),
+            d_c.as_mut_ptr().cast(),
+            N as u32,
+        );
         black_box(&d_c);
     });
     let s = medir(|| {
@@ -81,11 +89,30 @@ pub fn run() -> bool {
     });
 
     let ok = cerca(&d_c, &d_s) && cerca(&d_c, &d_v);
-    println!("  C con FPU (ee-gcc)   {:>7} ciclos ({} por vector)", c, c / N as u32);
-    println!("  Rust f32 (a*b+c)     {:>7} ciclos ({} por vector)", s, s / N as u32);
-    println!("  Rust ps2-vu0         {:>7} ciclos ({} por vector)", v, v / N as u32);
+    println!(
+        "  C con FPU (ee-gcc)   {:>7} ciclos ({} por vector)",
+        c,
+        c / N as u32
+    );
+    println!(
+        "  Rust f32 (a*b+c)     {:>7} ciclos ({} por vector)",
+        s,
+        s / N as u32
+    );
+    println!(
+        "  Rust ps2-vu0         {:>7} ciclos ({} por vector)",
+        v,
+        v / N as u32
+    );
     println!("  muestra [7]: C {:?}", d_c[7].0);
     println!("               VU0 {:?}", d_v[7].0);
-    println!("\n  RESULTADO: {}", if ok { "TODO OK (coinciden con tolerancia)" } else { "FALLA: resultados distintos" });
+    println!(
+        "\n  RESULTADO: {}",
+        if ok {
+            "TODO OK (coinciden con tolerancia)"
+        } else {
+            "FALLA: resultados distintos"
+        }
+    );
     ok
 }

@@ -14,7 +14,9 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 }
 
 fn fnv1a(data: &[u8]) -> u32 {
-    data.iter().fold(0x811C_9DC5u32, |h, &b| (h ^ b as u32).wrapping_mul(0x0100_0193))
+    data.iter().fold(0x811C_9DC5u32, |h, &b| {
+        (h ^ b as u32).wrapping_mul(0x0100_0193)
+    })
 }
 
 /// Llamado desde el handler RPC del shim con el cuerpo del mensaje.
